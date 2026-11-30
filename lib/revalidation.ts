@@ -1,5 +1,6 @@
 import "server-only";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
+import { APP_CATALOG_TAG } from "@/lib/app-catalog";
 
 /**
  * Routes that read the archive but sit outside the root layout, so
@@ -13,8 +14,13 @@ import { revalidatePath } from "next/cache";
 export const STANDALONE_PATHS = ["/sitemap.xml", "/llms.txt", "/api/search-index"] as const;
 
 /** Everything public that is built from the database: every page under the
- *  root layout, and the standalone routes above. */
+ *  root layout, the standalone routes above, and the mobile app's catalog
+ *  (lib/db/app-catalog.ts). */
 export function revalidatePublicSite() {
   revalidatePath("/", "layout");
   for (const path of STANDALONE_PATHS) revalidatePath(path);
+  // The app API is dynamic and reads a tagged cache rather than a path.
+  // `expire: 0` makes the next request rebuild instead of serving the old
+  // catalog once, so an edit reaches the app as soon as it reaches the page.
+  revalidateTag(APP_CATALOG_TAG, { expire: 0 });
 }

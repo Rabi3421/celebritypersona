@@ -1,0 +1,137 @@
+/**
+ * The public catalog API's response shapes (GET /api/app/v1/outfits and
+ * GET /api/app/v1/outfits/[slug]), read by the mobile app.
+ *
+ * Types only, with no imports, so mobile/ can type-check against this exact
+ * file without pulling in any website code. The builder that fills these in
+ * is lib/app-catalog.ts.
+ *
+ * v1 is a contract: add optional fields freely, but rename or remove one only
+ * under a new version path, because installed apps keep reading the old shape.
+ */
+
+export type AppPhoto = {
+  /** Public Firebase Storage URL, loaded directly (not through /_next/image). */
+  url: string;
+  alt: string;
+  /** The credit that applies to this photo, or null when none is on record. */
+  credit: string | null;
+};
+
+export type AppPricing = {
+  /** Sum of confirmed original prices, or null when none is confirmed. */
+  worn: number | null;
+  /** Sum of the main swaps, or null when no piece has a swap. */
+  swap: number | null;
+  /** Whole-percent saving on the pieces that have both prices, or null. */
+  savingPct: number | null;
+  pieces: number;
+  swapped: number;
+  allSwapped: boolean;
+};
+
+export type AppOutfitSummary = {
+  slug: string;
+  title: string;
+  celebrity: string;
+  event: string;
+  /** Primary occasion first, then the others it is filed under. */
+  occasions: string[];
+  /** YYYY-MM-DD, the day the look was worn or posted. */
+  date: string;
+  /** Added within the last three days (the site's "New" badge). */
+  isNew: boolean;
+  /** Lead photo, 4:5, or null when the look has none. */
+  image: AppPhoto | null;
+  pricing: AppPricing;
+};
+
+/** Mirrors lib/link-display.ts `tagFor`: the words the site prints beside a piece. */
+export type AppTag = { text: string; archived: boolean };
+
+export type AppPieceSide = {
+  /** "Exact" or "Unidentified" on the original side; "Similar" on the swap side. */
+  match: 'Exact' | 'Unidentified' | 'Similar';
+  brand: string | null;
+  price: number | null;
+  /** The site's wording for the price: "₹2,999", "Price unconfirmed" or "No swap yet". */
+  priceText: string;
+  tag: AppTag;
+  /** Path on the website (`/go/...`) that records the click and redirects to the shop,
+   *  or null when the piece cannot be bought right now. Resolve against the API origin. */
+  buyPath: string | null;
+  retailer: string | null;
+  /** The link is an affiliate link. */
+  affiliate: boolean;
+};
+
+export type AppBudgetSwap = {
+  /** The band it falls in: 1000, 2500 or 5000 ("Under ₹1,000"…). */
+  tier: number;
+  brand: string;
+  price: number;
+  buyPath: string | null;
+  retailer: string | null;
+  affiliate: boolean;
+};
+
+export type AppPiece = {
+  id: string | null;
+  name: string;
+  category: string | null;
+  note: string | null;
+  /** Position on the lead photo, in percent of width and height. */
+  hotspot: { x: number; y: number } | null;
+  original: AppPieceSide;
+  swap: AppPieceSide;
+  /** Extra swaps at other prices, cheapest first. */
+  budgetSwaps: AppBudgetSwap[];
+};
+
+export type AppOutfitDetail = AppOutfitSummary & {
+  photos: AppPhoto[];
+  /** "About this look" paragraphs. */
+  notes: string[];
+  pieces: AppPiece[];
+  /** Any link on the page is an affiliate link: show the disclosure. */
+  hasAffiliate: boolean;
+  /** The look's page on the website, as a path (for sharing). */
+  webPath: string;
+  /** Up to four other looks for the same occasion. */
+  related: AppOutfitSummary[];
+};
+
+export type AppSort = 'new' | 'saving' | 'cheap' | 'lux';
+
+export type AppFacets = {
+  occasions: { name: string; count: number }[];
+  celebrities: { name: string; count: number; image: string | null }[];
+  /** Bounds for "Max swap price", or null when the catalog cannot be split by it. */
+  swapRange: { min: number; max: number; step: number } | null;
+  /** Offered "Minimum saving" percentages. */
+  savingThresholds: number[];
+};
+
+export type AppOutfitListResponse = {
+  items: AppOutfitSummary[];
+  page: number;
+  limit: number;
+  /** Looks matching the filters, across all pages. */
+  total: number;
+  nextPage: number | null;
+  /** Echo of the filters that were applied. */
+  filters: {
+    occasion: string[];
+    celebrity: string[];
+    maxSwap: number | null;
+    minSaving: number | null;
+    sort: AppSort;
+    slugs: string[] | null;
+  };
+  /** Counted over the whole published catalog, not the filtered page. */
+  facets: AppFacets;
+};
+
+export type AppOutfitDetailResponse = { outfit: AppOutfitDetail };
+
+export type AppErrorResponse = { error: 'not_found' | 'bad_request'; message: string };
