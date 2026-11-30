@@ -135,3 +135,32 @@ export type AppOutfitListResponse = {
 export type AppOutfitDetailResponse = { outfit: AppOutfitDetail };
 
 export type AppErrorResponse = { error: 'not_found' | 'bad_request'; message: string };
+
+/* ---------------------------------------------------------------- updates */
+
+/**
+ * GET /api/app/v1/update-policy: whether an installed build should update.
+ * Builds are compared with each platform's own rules: an Android versionCode
+ * is one integer, an iOS CFBundleVersion is up to three dot-separated integers
+ * ("12", "1.4.2"). `latestVersion` is the display version for messages only.
+ */
+export type AppPlatformUpdatePolicy =
+  | { enabled: false }
+  | {
+      enabled: true;
+      /** Android applicationId or iOS bundle ID the policy is for. The app ignores a policy for another ID. */
+      appId: string;
+      /** Newest build available to everyone in the store. */
+      latestBuild: string;
+      /** Display version of that build, e.g. "1.4.0". */
+      latestVersion: string;
+      /** Builds below this must update before the app can be used. */
+      minimumBuild: string;
+      /** The store listing (Google Play or App Store), always HTTPS. */
+      storeUrl: string;
+    };
+
+export type AppUpdatePolicyResponse = {
+  android: AppPlatformUpdatePolicy;
+  ios: AppPlatformUpdatePolicy;
+};
