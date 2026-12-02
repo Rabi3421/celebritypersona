@@ -106,7 +106,13 @@ async function main() {
   await db.collection("priceReports").createIndex({ receivedAt: -1 });
   await db.collection("celebrityRequests").createIndex({ votes: -1, firstAskedAt: 1 });
   await db.collection("celebrityRequests").createIndex({ id: 1 }, { unique: true });
-  await db.collection("subscribers").createIndex({ number: 1 }, { unique: true });
+  // Keyed on email, matching scripts/mail-init.mjs. Never re-add the old
+  // unique `number` index: email-only rows all have number=null, so the second
+  // signup collides with the first (E11000 on number_1).
+  await db.collection("subscribers").createIndex(
+    { email: 1 },
+    { unique: true, partialFilterExpression: { email: { $type: "string" } }, name: "email_unique" },
+  );
   await db.collection("subscribers").createIndex({ joinedAt: -1 });
   for (const name of ["priceReports", "celebrityRequests", "subscribers"]) {
     console.log(`  ${name.padEnd(18)} ${await db.collection(name).countDocuments()} documents`);

@@ -677,10 +677,6 @@ export async function deleteCelebrityRequest(id: string) {
 }
 
 /**
- * Signing up twice is not two people. The number is the key, and re-subscribing
- * after unsubscribing simply makes them active again.
- */
-/**
  * Someone asked for the new looks. Nothing is mailed to them yet.
  *
  * The address starts `Pending` and stays there until the link is clicked,
