@@ -206,18 +206,33 @@ function leadFacts(outfit: GeneratorInput) {
 }
 
 /**
- * A search title from the template "{Celebrity}'s {Colour} {Garment} by
- * {Brand}", preferring the widest form that fits in 60 characters and still
- * holds every word of the primary keyword. When the template cannot hold the
- * keyword, the keyword itself leads.
+ * A search title for the editor's Generate button.
+ *
+ * With a primary keyword, the keyword leads — "Green Chanderi Anarkali Set —
+ * As Worn by Tridha Choudhury" — because the garment is what people search
+ * for and the celebrity is who they rarely type. Without one, the template
+ * "{Celebrity}'s {Colour} {Garment} by {Brand}". Either way, the widest form
+ * that fits in 60 characters and still holds every word of the keyword.
+ *
+ * Only new titles come from here: an outfit's saved seoTitle, and the house
+ * headline for outfits without one, are left as they are.
  */
 export function generateTitle(outfit: GeneratorInput, limit = 60): string {
   const { colour, garment, brand } = leadFacts(outfit);
   const who = `${outfit.celebrity}'s`;
   const piece = [colour, garment].filter(Boolean).join(" ");
   const keyword = outfit.primaryKeyword?.trim() ? titleCase(outfit.primaryKeyword.trim()) : undefined;
+  // A keyword that already names her needs no "as worn by".
+  const named =
+    keyword !== undefined &&
+    outfit.celebrity
+      .toLowerCase()
+      .split(/\s+/)
+      .some((word) => word.length > 2 && keyword.toLowerCase().split(/\s+/).includes(word));
 
   const candidates = [
+    keyword && !named && `${keyword} — As Worn by ${outfit.celebrity}`,
+    keyword && !named && `${keyword} — ${outfit.celebrity}`,
     piece && brand && `${who} ${piece} by ${brand}`,
     piece && brand && `${who} ${piece} — ${brand}`,
     keyword && brand && `${keyword} by ${brand}`,
