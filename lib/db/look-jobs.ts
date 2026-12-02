@@ -35,12 +35,54 @@ export async function forgetLookJob(id: string): Promise<void> {
   await (await jobs()).deleteOne({ id, status: { $in: ["failed", "cancelled"] } });
 }
 
-/** Stops a job the runner has not finished. A finished job is left alone. */
+/**
+ * Stops a job the runner has not finished. A finished job is left alone.
+ * A "Research again" round goes back to its draft, which is untouched.
+ */
 export async function cancelLookJob(id: string): Promise<boolean> {
   const now = new Date().toISOString();
-  const result = await (await jobs()).updateOne(
+  const collection = await jobs();
+  const job = await collection.findOne({ id, status: { $in: ["queued", "running"] } });
+  if (!job) return false;
+  if (job.revise) return endRevision(job, "cancelled");
+  const result = await collection.updateOne(
     { id, status: { $in: ["queued", "running"] } },
     { $set: { status: "cancelled", updatedAt: now, finishedAt: now } },
+  );
+  return result.modifiedCount === 1;
+}
+
+/**
+ * Sends a researched draft back to the runner with the editor's directions.
+ * Only a drafted job can go back, and only once at a time.
+ */
+export async function requestRevision(id: string, instructions: string, by: string): Promise<boolean> {
+  const now = new Date().toISOString();
+  const result = await (await jobs()).updateOne(
+    { id, status: "drafted", outfitId: { $exists: true }, revise: { $exists: false } },
+    {
+      $set: { status: "queued", revise: { instructions, requestedAt: now, by }, updatedAt: now },
+      $unset: { startedAt: "", error: "", revisionError: "" },
+    },
+  );
+  return result.modifiedCount === 1;
+}
+
+/**
+ * Ends a "Research again" round that did not change the draft: the job goes
+ * back to drafted, so the draft stays reviewable exactly as it was, and a
+ * failure's reason is kept for the preview to show.
+ */
+async function endRevision(job: LookJob, outcome: "failed" | "cancelled", error?: string): Promise<boolean> {
+  if (!job.revise) return false;
+  const now = new Date().toISOString();
+  const result = await (await jobs()).updateOne(
+    { id: job.id, status: { $in: ["queued", "running"] } },
+    {
+      $set: { status: "drafted", updatedAt: now, ...(error ? { revisionError: error.slice(0, 500) } : {}) },
+      $unset: { revise: "" },
+      $push: { revisions: { ...job.revise, finishedAt: now, outcome } },
+    },
   );
   return result.modifiedCount === 1;
 }
@@ -88,6 +130,12 @@ export async function runningLookJob(id: string): Promise<LookJob | null> {
 
 export async function failLookJob(id: string, error: string) {
   const now = new Date().toISOString();
+  // A failed "Research again" leaves its draft as it was, still reviewable.
+  const job = await (await jobs()).findOne({ id, status: "running" }, { projection: { _id: 0 } });
+  if (job?.revise) {
+    await endRevision(job, "failed", error);
+    return;
+  }
   await (await jobs()).updateOne(
     { id, status: "running" },
     { $set: { status: "failed", error: error.slice(0, 500), updatedAt: now, finishedAt: now } },
@@ -106,6 +154,25 @@ export async function draftedLookJob(
   await (await jobs()).updateOne(
     { id },
     { $set: { status: "drafted", outfitId, findings, ...(photo ? { photo } : {}), updatedAt: now, finishedAt: now } },
+  );
+}
+
+/**
+ * A "Research again" round that improved its draft. The new findings replace
+ * the old; a check the editor already confirmed stays confirmed when the new
+ * research raises it again word for word.
+ */
+export async function revisedLookJob(job: LookJob, findings: NonNullable<LookJob["findings"]>) {
+  if (!job.revise) return;
+  const now = new Date().toISOString();
+  const kept = (job.findings?.cleared ?? []).filter((item) => findings.checks.includes(item.check));
+  await (await jobs()).updateOne(
+    { id: job.id },
+    {
+      $set: { status: "drafted", findings: { ...findings, cleared: kept }, updatedAt: now, finishedAt: now },
+      $unset: { revise: "", revisionError: "" },
+      $push: { revisions: { ...job.revise, finishedAt: now, outcome: "revised" } },
+    },
   );
 }
 

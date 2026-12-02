@@ -118,7 +118,9 @@ function ReviewCard({ job, outfit }: { job: LookJob; outfit?: Outfit }) {
           {job.findings?.by.length ? `Researched by ${byLabel(job.findings.by)} · ` : ""}
           ready {when.format(new Date(job.finishedAt ?? job.updatedAt))}
           {total && open < total ? ` · ${total - open} of ${total} checked` : ""}
+          {job.revisions?.length ? ` · researched ${job.revisions.filter((round) => round.outcome === "revised").length + 1}×` : ""}
         </p>
+        {job.revisionError ? <p className={local.error}>Research again didn&apos;t change it: {job.revisionError}</p> : null}
         <Links job={job} />
       </div>
       <div className={local.actions}>
@@ -134,8 +136,8 @@ function ReviewCard({ job, outfit }: { job: LookJob; outfit?: Outfit }) {
 }
 
 /** Step 2: waiting for, or with, Claude. Says why it is waiting. */
-function ProgressCard({ job, runnerOn }: { job: LookJob; runnerOn: boolean }) {
-  const { title, sub } = jobTitle(job);
+function ProgressCard({ job, outfit, runnerOn }: { job: LookJob; outfit?: Outfit; runnerOn: boolean }) {
+  const { title, sub } = jobTitle(job, job.revise ? outfit : undefined);
   const running = job.status === "running";
   return (
     <li className={`${local.card} ${local.compact}`}>
@@ -157,7 +159,13 @@ function ProgressCard({ job, runnerOn }: { job: LookJob; runnerOn: boolean }) {
             {runnerOn ? "Waiting to start · it starts within a minute" : "Waiting to start · the research computer is off (see above)"}
           </p>
         )}
-        <p className={local.meta}>Added {when.format(new Date(job.createdAt))}</p>
+        {job.revise ? (
+          <p className={local.meta}>
+            Research again, asked {when.format(new Date(job.revise.requestedAt))}: “{job.revise.instructions.slice(0, 200)}”
+          </p>
+        ) : (
+          <p className={local.meta}>Added {when.format(new Date(job.createdAt))}</p>
+        )}
         <Links job={job} />
       </div>
       <div className={local.actions}>
@@ -167,7 +175,7 @@ function ProgressCard({ job, runnerOn }: { job: LookJob; runnerOn: boolean }) {
             <ConfirmButton
               className={local.textButton}
               title="Cancel this research?"
-              message="It is skipped, or stopped before a draft is saved if it has already started."
+              message={job.revise ? "The draft stays exactly as it is." : "It is skipped, or stopped before a draft is saved if it has already started."}
               confirmLabel="Cancel research"
               pendingLabel="Cancelling…"
             >
@@ -312,7 +320,7 @@ export default async function LookFromLinksPage({ searchParams }: { searchParams
         <Section id="progress" title="Being researched" count={inProgress.length} note="This list updates by itself.">
           <ul className={local.list}>
             {inProgress.map((job) => (
-              <ProgressCard key={job.id} job={job} runnerOn={runnerOn || running} />
+              <ProgressCard key={job.id} job={job} outfit={job.outfitId ? byId.get(job.outfitId) : undefined} runnerOn={runnerOn || running} />
             ))}
           </ul>
         </Section>
