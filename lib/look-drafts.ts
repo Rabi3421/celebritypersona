@@ -3,15 +3,23 @@ import { randomBytes } from "node:crypto";
 import { deleteObject, getBytes, getDownloadURL, getMetadata, ref, uploadBytes } from "firebase/storage";
 import { canonicalName } from "@/lib/archive";
 import { getAllOutfits, getCelebrityViews, getOccasionViews } from "@/lib/db/content";
-import { createOutfit } from "@/lib/db/mutations";
+import { createOutfit, updateOutfit } from "@/lib/db/mutations";
 import { uploaderStorage } from "@/lib/firebase";
 import { storagePrefix } from "@/lib/db-guard";
 import { freeSlug, researchToOutfitInput, type LookResearch } from "@/lib/look-research";
 import { INBOX_PHOTO, type LookJob } from "@/lib/look-jobs";
 import { outfitSlug } from "@/lib/slugs";
+import { outfitPhotos } from "@/lib/types";
 import { fieldErrors, outfitSchema } from "@/lib/validation";
 
 export class DraftRefused extends Error {}
+
+/** The draft can no longer be changed by research: deleted, or published meanwhile. */
+export class DraftGone extends Error {}
+
+/** Research lists the lead piece first, so the first piece leads the look. */
+const withLead = <T extends { items: { id?: string }[] }>(input: T): T & { leadPieceId?: string } =>
+  input.items[0]?.id ? { ...input, leadPieceId: input.items[0].id } : input;
 
 /**
  * Copies the job's inbox photo into the look's own folder, named like every
@@ -67,7 +75,7 @@ export async function createDraftFromResearch(
   }
 
   const photo = await filePhoto(job, settled.slug);
-  const parsed = outfitSchema.parse(researchToOutfitInput(settled, photo ?? stand));
+  const parsed = withLead(outfitSchema.parse(researchToOutfitInput(settled, photo ?? stand)));
   try {
     const id = await createOutfit(parsed);
     if (photo) {
@@ -82,4 +90,44 @@ export async function createDraftFromResearch(
     if (photo) await deleteObject(ref(await uploaderStorage(), photo.path)).catch(() => {});
     throw error;
   }
+}
+
+/**
+ * "Research again": rewrites the job's existing draft with the new research,
+ * through the same validation and the same `updateOutfit` as the editor's own
+ * save. The editor's photos stay; a photo without alt text gets the research's.
+ * Only a draft can be rewritten: a look published meanwhile is left alone.
+ */
+export async function reviseDraftFromResearch(job: LookJob, research: LookResearch): Promise<number> {
+  const id = job.outfitId;
+  const [occasions, celebrities, outfits] = await Promise.all([getOccasionViews(), getCelebrityViews(), getAllOutfits()]);
+  const current = outfits.find((outfit) => outfit.id === id);
+  if (id === undefined || !current) throw new DraftGone("The draft this research was for no longer exists.");
+  if (current.status !== "draft") throw new DraftGone("The look was published while Claude was researching it, so it was left as it is.");
+  const occasionNames = occasions.map((occasion) => occasion.name);
+
+  const settled: LookResearch = {
+    ...research,
+    celebrity: canonicalName(research.celebrity, celebrities.map((celebrity) => celebrity.name)),
+    occasion: canonicalName(research.occasion, occasionNames),
+    occasions: research.occasions.map((name) => canonicalName(name, occasionNames)),
+    // Its own address is not "taken": a draft keeps or changes it freely.
+    slug: freeSlug(research.slug, outfits.filter((outfit) => outfit.id !== id).map(outfitSlug)),
+  };
+  const images = outfitPhotos(current).map((image, index) => ({
+    url: image.url,
+    path: image.path,
+    alt: image.alt?.trim() || (index === 0 ? settled.photoAlt : ""),
+    credit: image.credit ?? "",
+  }));
+  const parsed = outfitSchema.safeParse({ ...researchToOutfitInput(settled, undefined), images });
+  if (!parsed.success) {
+    throw new DraftRefused(
+      Object.entries(fieldErrors(parsed.error))
+        .map(([field, message]) => `${field}: ${message}`)
+        .join("; "),
+    );
+  }
+  await updateOutfit(id, withLead(parsed.data));
+  return id;
 }

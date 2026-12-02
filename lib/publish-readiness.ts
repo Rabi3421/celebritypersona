@@ -2,7 +2,7 @@ import "server-only";
 import { getAllOutfits } from "@/lib/db/content";
 import { lookJobForOutfit } from "@/lib/db/look-jobs";
 import { keywordOwners } from "@/lib/keyword-owners";
-import { openChecks, type LookJob } from "@/lib/look-jobs";
+import { isRevising, openChecks, type LookJob } from "@/lib/look-jobs";
 import { blockingChecks, seoChecks, type SeoCheck } from "@/lib/seo-checks";
 import { outfitSlug } from "@/lib/slugs";
 import { hasSwap, hasWornPrice, isPublished, outfitPhotos, type Outfit } from "@/lib/types";
@@ -36,6 +36,10 @@ export async function publishReadiness(id: number): Promise<PublishReadiness | n
   // isPublished also needs a price or a swap: without one, Publish would change nothing a reader sees.
   if (!outfit.items.some(hasSwap) && !outfit.items.some(hasWornPrice)) {
     blocking.push({ id: "price", level: "critical", ok: false, label: "A confirmed price or a cheaper swap", detail: "Without one the look stays off the site." });
+  }
+  // Publishing now would publish the draft Claude is about to rewrite.
+  if (isRevising(job)) {
+    blocking.push({ id: "revising", level: "critical", ok: false, label: "Claude is researching this draft again", detail: "Wait for the new draft, or cancel the research." });
   }
   const openResearch = openChecks(job);
   return { outfit, job, live: isPublished(outfit), openResearch, blocking, ready: !openResearch.length && !blocking.length };

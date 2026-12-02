@@ -4,11 +4,27 @@ import Link from "next/link";
 import { useOptimistic, useSyncExternalStore, useTransition, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 import jobStyles from "@/components/admin/look-jobs.module.css";
-import { publishFromPreview, toggleResearchCheck } from "@/app/admin/preview/[id]/actions";
+import { cancelResearchAgain, publishFromPreview, researchAgain, toggleResearchCheck } from "@/app/admin/preview/[id]/actions";
+import { AutoRefresh } from "@/components/admin/AutoRefresh";
+import { PendingButton } from "@/components/admin/PendingButton";
 import { LinkedText } from "@/components/admin/LinkedText";
 import styles from "./review-dock.module.css";
 
 export type DockCheck = { text: string; done: boolean; by?: string; at?: string };
+
+/** "Research again": where the draft stands with Claude. */
+export type DockResearch = {
+  /** "queued" or "running" while Claude is on it; "idle" otherwise. */
+  state: "idle" | "queued" | "running";
+  /** What the editor asked for this round (while it runs). */
+  instructions?: string;
+  /** Why the last round left the draft unchanged. */
+  error?: string;
+  /** A problem with what was just sent (empty directions, already running). */
+  problem?: string;
+  /** How many earlier rounds there were. */
+  rounds: number;
+};
 
 type Props = {
   outfitId: number;
@@ -24,6 +40,8 @@ type Props = {
   share: { label: string; href: string; download?: boolean }[];
   notice: "published" | "notPublished" | null;
   by: string[];
+  /** Absent on a look not made from research: there is nothing to send back. */
+  research?: DockResearch;
   children: ReactNode;
 };
 
@@ -62,7 +80,7 @@ function setPanel(next: boolean) {
  * while each check is compared against it.
  */
 export function ReviewDock(props: Props) {
-  const { outfitId, jobId, celebrity, event, live, blocking, editHref, publicHref, share, notice, by, children } = props;
+  const { outfitId, jobId, celebrity, event, live, blocking, editHref, publicHref, share, notice, by, research, children } = props;
   const open = useSyncExternalStore(subscribe, readOpen, () => true);
   const [pending, startTransition] = useTransition();
   const [checks, setOptimistic] = useOptimistic(props.checks, (state, change: { text: string; done: boolean }) =>
@@ -175,6 +193,8 @@ export function ReviewDock(props: Props) {
           ) : null}
         </div>
 
+        {research && !live ? <ResearchAgain outfitId={outfitId} research={research} /> : null}
+
         {todo.length ? (
           <section className={styles.group} aria-labelledby="todo-title">
             <h3 id="todo-title">Confirm against the photo and links ({todo.length})</h3>
@@ -277,5 +297,61 @@ function PublishSubmit({ className, disabled, title, children }: { className: st
         children
       )}
     </button>
+  );
+}
+
+const EXAMPLES = "e.g. Find the sandals she is wearing and add them as a piece. Add a second occasion. The keyword should be “juhi bhatt white mini skirt”.";
+
+/**
+ * Sends the draft back to Claude with the editor's directions, or shows that
+ * it is with Claude now. The runner rewrites this same draft, so the page
+ * refreshes itself until the new version is in.
+ */
+function ResearchAgain({ outfitId, research }: { outfitId: number; research: DockResearch }) {
+  if (research.state !== "idle") {
+    return (
+      <section id="research-again" className={`${styles.group} ${styles.revise}`} aria-labelledby="revise-title">
+        <AutoRefresh seconds={20} />
+        <h3 id="revise-title">Research again</h3>
+        <p className={`${styles.notice} ${styles.noticeWait}`} role="status">
+          <span className={jobStyles.spinner} aria-hidden="true" />{" "}
+          {research.state === "running"
+            ? "Claude is researching this draft again. The new version replaces this one in about 5–10 minutes; this page updates by itself."
+            : "Waiting for the research computer (npm run looks:runner). It starts within a minute once the runner is on."}
+        </p>
+        {research.instructions ? <blockquote className={styles.asked}>{research.instructions}</blockquote> : null}
+        <p className={styles.reviseHint}>Don&apos;t edit the draft meanwhile: Claude&apos;s version replaces it.</p>
+        <form action={cancelResearchAgain}>
+          <input type="hidden" name="outfitId" value={outfitId} />
+          <PendingButton className={styles.textButton} pendingLabel="Cancelling…">
+            Cancel and keep this draft
+          </PendingButton>
+        </form>
+      </section>
+    );
+  }
+  return (
+    <section id="research-again" className={`${styles.group} ${styles.revise}`} aria-labelledby="revise-title">
+      <h3 id="revise-title">Research again{research.rounds ? ` · ${research.rounds} earlier round${research.rounds === 1 ? "" : "s"}` : ""}</h3>
+      {research.error ? (
+        <p className={`${styles.notice} ${styles.noticeBad}`} role="alert">
+          The last round didn&apos;t change the draft: <LinkedText text={research.error} className={styles.inline} />
+        </p>
+      ) : null}
+      {research.problem ? (
+        <p className={`${styles.notice} ${styles.noticeBad}`} role="alert">
+          {research.problem}
+        </p>
+      ) : null}
+      <form action={researchAgain} className={styles.reviseForm}>
+        <input type="hidden" name="outfitId" value={outfitId} />
+        <label htmlFor="revise-instructions">Not good enough yet? Tell Claude what to look into. It improves this draft, keeping what is right.</label>
+        <textarea id="revise-instructions" name="instructions" rows={4} minLength={5} maxLength={1500} required placeholder={EXAMPLES} />
+        <p className={styles.reviseHint}>Claude also gets every checklist item still failing and every research check you haven&apos;t confirmed.</p>
+        <PendingButton className={styles.reviseButton} pendingLabel="Sending…">
+          Research again
+        </PendingButton>
+      </form>
+    </section>
   );
 }

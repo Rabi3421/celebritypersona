@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { PIECE_CATEGORIES, PIECE_COLOUR_NAMES } from "@/lib/taxonomy";
+import type { Outfit } from "@/lib/types";
 
 /**
  * What the research runner hands back for a look, and how it becomes a draft.
@@ -147,6 +148,57 @@ export function researchToOutfitInput(
       budgetSwaps: item.budgetSwaps.map((swap) => `${swap.brand.replace(/\|/g, "/")} | ${swap.price} | ${swap.url}`).join("\n"),
       note: str(item.note),
     })),
+  };
+}
+
+/**
+ * A draft as it stands, in the research's own shape, for "Research again":
+ * Claude starts from what is there now (the editor's own edits included)
+ * rather than from nothing. The lead piece comes first, as research lists it.
+ * `findings` is the last round's evidence and its still-open checks.
+ */
+export function outfitToResearch(
+  outfit: Pick<
+    Outfit,
+    | "celebrity" | "event" | "occasion" | "occasions" | "date" | "slug" | "seoTitle" | "seoDescription" | "primaryKeyword"
+    | "secondaryKeywords" | "notes" | "faqs" | "photoCredit" | "images" | "image" | "items" | "leadPieceId"
+  >,
+  findings: { evidence: LookResearch["evidence"]; checks: string[] } | undefined,
+) {
+  const lead = outfit.items.findIndex((item) => item.id && item.id === outfit.leadPieceId);
+  const items = lead > 0 ? [outfit.items[lead], ...outfit.items.filter((_, index) => index !== lead)] : outfit.items;
+  const link = (side: "original" | "swap", item: Outfit["items"][number]) =>
+    (side === "original" ? item.wornLink?.url ?? item.wornUrl : item.swapLink?.url ?? item.swapUrl) ?? null;
+  return {
+    celebrity: outfit.celebrity,
+    event: outfit.event,
+    occasion: outfit.occasion,
+    occasions: (outfit.occasions ?? []).filter((name) => name !== outfit.occasion),
+    date: outfit.date,
+    slug: outfit.slug ?? "",
+    seoTitle: outfit.seoTitle ?? "",
+    seoDescription: outfit.seoDescription ?? "",
+    primaryKeyword: outfit.primaryKeyword ?? "",
+    secondaryKeywords: outfit.secondaryKeywords ?? [],
+    notes: outfit.notes ?? [],
+    faqs: outfit.faqs ?? [],
+    photoCredit: outfit.photoCredit ?? "",
+    photoAlt: outfit.images?.[0]?.alt ?? outfit.image?.alt ?? "",
+    items: items.map((item) => ({
+      name: item.name,
+      category: item.category ?? null,
+      colours: item.colours ?? [],
+      wornBrand: item.wornBrand ?? null,
+      worn: item.worn ?? null,
+      wornUrl: link("original", item),
+      swapBrand: item.swapBrand ?? null,
+      swap: item.swap ?? null,
+      swapUrl: link("swap", item),
+      budgetSwaps: (item.budgetSwaps ?? []).map((swap) => ({ brand: swap.brand, price: swap.price, url: swap.link.url })),
+      note: item.note ?? null,
+    })),
+    evidence: findings?.evidence ?? [],
+    checks: findings?.checks ?? [],
   };
 }
 

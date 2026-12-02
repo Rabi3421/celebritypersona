@@ -4,6 +4,7 @@ import { Footer } from "@/components/site/Footer";
 import { Nav } from "@/components/site/Nav";
 import { ReviewDock } from "@/components/admin/ReviewDock";
 import { requireAdmin } from "@/lib/auth/admin";
+import { isRevising } from "@/lib/look-jobs";
 import { headline } from "@/lib/outfit-seo";
 import { publishReadiness } from "@/lib/publish-readiness";
 import { outfitSlug } from "@/lib/slugs";
@@ -28,7 +29,7 @@ export default async function OutfitPreview({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ published?: string; notPublished?: string }>;
+  searchParams: Promise<{ published?: string; notPublished?: string; revision?: string }>;
 }) {
   await requireAdmin();
   const [{ id }, query] = await Promise.all([params, searchParams]);
@@ -52,6 +53,17 @@ export default async function OutfitPreview({
       checks={checks}
       blocking={blocking.map((check) => ({ label: check.label, detail: check.detail, href: `/admin/outfits/${outfit.id}#${editorSection(check.id)}` }))}
       by={job?.findings?.by ?? []}
+      research={
+        job && (job.status === "drafted" || isRevising(job))
+          ? {
+              state: isRevising(job) ? (job.status === "running" ? "running" : "queued") : "idle",
+              instructions: job.revise?.instructions,
+              error: job.revisionError,
+              problem: query.revision?.slice(0, 200),
+              rounds: job.revisions?.length ?? 0,
+            }
+          : undefined
+      }
       editHref={`/admin/outfits/${outfit.id}`}
       publicHref={`/outfits/${outfitSlug(outfit)}`}
       share={[

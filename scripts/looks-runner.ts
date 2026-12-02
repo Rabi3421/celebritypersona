@@ -16,7 +16,12 @@
  *      (no shell, no file writing), following docs/look-research/prompt.md;
  *   4. checks the JSON it returns against the same rules the site uses, and
  *      asks Claude to fix it once if it does not pass;
- *   5. sends it to the site, which validates it again and saves a DRAFT.
+ *   5. runs the editor's SEO checklist on it (keyword in the slug, the first
+ *      paragraph and the description, pieces the text mentions, occasions)
+ *      and asks Claude to fix what fails, once;
+ *   6. sends it to the site, which validates it again and saves a DRAFT.
+ * "Research again" jobs carry the editor's directions and the draft as it
+ * stands; Claude improves that draft and the site rewrites it in place.
  * Nothing it does can publish a look.
  *
  * Settings (optional):
@@ -28,6 +33,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { extractJson, researchProblems, researchSchema, type LookResearch } from "@/lib/look-research";
+import { researchSeoProblems } from "@/lib/look-research-seo";
 import type { LookJob } from "@/lib/look-jobs";
 import { PIECE_CATEGORIES, PIECE_COLOUR_NAMES } from "@/lib/taxonomy";
 import { readProducts } from "./shop-reader";
@@ -39,6 +45,8 @@ const IDLE_MS = 60_000;
 /** One look's research; past this the run is stopped and the job marked failed. */
 const CLAUDE_TIMEOUT_MS = 25 * 60_000;
 const PROMPT = join(process.cwd(), "docs", "look-research", "prompt.md");
+/** Added after PROMPT for "Research again". */
+const REVISE_PROMPT = join(process.cwd(), "docs", "look-research", "revise-prompt.md");
 const REPO = process.cwd().split("\\").join("/");
 
 /**
@@ -60,6 +68,8 @@ exec node "${REPO}/node_modules/tsx/dist/cli.mjs" "${REPO}/scripts/shop-reader.t
 `;
 
 type Context = { celebrities: string[]; occasions: string[]; takenSlugs: string[]; keywordsInUse: string[] };
+/** Sent with a "Research again" job; see the claim route. */
+type Revision = { instructions: string; draft: unknown; failing: string[]; photo?: { url: string; path: string } };
 
 function token(): string {
   const value = (process.env.LOOKS_RUNNER_TOKEN ?? (existsSync(TOKEN_FILE) ? readFileSync(TOKEN_FILE, "utf8") : "")).trim();
@@ -142,7 +152,7 @@ const fixPrompt = (problems: string[]) =>
   "Fix exactly these problems (look things up again if you need to; never invent facts — use null plus a check instead) " +
   "and reply with the complete corrected JSON object only.";
 
-async function research(job: LookJob, context: Context, tryOut?: { photoFile?: string; outFile: string }) {
+async function research(job: LookJob, context: Context, tryOut?: { photoFile?: string; outFile: string }, revision?: Revision) {
   const dir = mkdtempSync(join(tmpdir(), "cp-look-"));
   try {
     writeFileSync(
@@ -162,6 +172,12 @@ async function research(job: LookJob, context: Context, tryOut?: { photoFile?: s
       ),
     );
     writeFileSync(join(dir, "context.json"), JSON.stringify(context, null, 2));
+    if (revision) {
+      writeFileSync(
+        join(dir, "revision.json"),
+        JSON.stringify({ instructions: revision.instructions, failing: revision.failing, draft: revision.draft }, null, 2),
+      );
+    }
     writeFileSync(join(dir, "shop"), SHOP_SCRIPT, { mode: 0o755 });
     const alternates = job.alternateUrls ?? [];
     log(`  Reading ${job.buyUrls.length} buying link(s)${alternates.length ? ` and ${alternates.length} alternate(s)` : ""} with Chrome…`);
@@ -175,27 +191,36 @@ async function research(job: LookJob, context: Context, tryOut?: { photoFile?: s
     if (tryOut?.photoFile) {
       const ext = tryOut.photoFile.split(".").pop() ?? "jpg";
       writeFileSync(join(dir, `photo.${ext}`), readFileSync(tryOut.photoFile));
-    } else if (job.photo) {
-      const response = await fetch(job.photo.url);
+    } else if (revision?.photo ?? job.photo) {
+      // A draft being researched again uses its own photo: the editor may have replaced the job's.
+      const photo = (revision?.photo ?? job.photo)!;
+      const response = await fetch(photo.url);
       if (!response.ok) throw new Error(`Could not download the job's photo (${response.status}).`);
-      const ext = job.photo.path.split(".").pop() ?? "webp";
+      const ext = photo.path.split(".").pop() ?? "webp";
       writeFileSync(join(dir, `photo.${ext}`), Buffer.from(await response.arrayBuffer()));
     }
-    const prompt = readFileSync(PROMPT, "utf8")
-      .replace("{{CATEGORIES}}", PIECE_CATEGORIES.join(", "))
-      .replace("{{COLOURS}}", PIECE_COLOUR_NAMES.join(", "));
+    const prompt =
+      readFileSync(PROMPT, "utf8")
+        .replace("{{CATEGORIES}}", PIECE_CATEGORIES.join(", "))
+        .replace("{{COLOURS}}", PIECE_COLOUR_NAMES.join(", ")) + (revision ? `\n\n${readFileSync(REVISE_PROMPT, "utf8")}` : "");
 
+    if (revision) log(`  Researching the draft again: “${revision.instructions.slice(0, 160)}”`);
     log("  Claude is researching (this usually takes 3–10 minutes)…");
     const first = await claude(dir, prompt);
     let session = first.session_id;
     let result = check(first.result);
-    if (result.problems) {
-      log(`  The reply needs fixing (${result.problems.length} problem(s)); asking Claude once…`);
-      const second = await claude(dir, fixPrompt(result.problems), session);
+    // The shape first; once it is right, the editor's checklist (keyword placement, undecoded pieces, occasions).
+    const problems = result.problems ?? researchSeoProblems(result.research!);
+    if (problems.length) {
+      log(`  The reply needs fixing (${problems.length} problem(s)); asking Claude once…`);
+      for (const problem of problems) log(`    · ${problem.slice(0, 200)}`);
+      const second = await claude(dir, fixPrompt(problems), session);
       session = second.session_id;
       result = check(second.result);
     }
     if (!result.research) throw new Error(`Research did not pass the checks: ${result.problems!.join("; ")}`);
+    const left = researchSeoProblems(result.research);
+    if (left.length) log(`  Left for the editor (${left.length}): ${left.map((problem) => problem.slice(0, 120)).join(" | ")}`);
     // Claude alone: the editor confirms every open check on the preview page before publishing.
     const checked = { research: result.research, by: ["claude"] };
 
@@ -216,7 +241,8 @@ async function research(job: LookJob, context: Context, tryOut?: { photoFile?: s
       response = await site(`/api/runner/looks/${job.id}`, { research: kept, by: checked.by });
     }
     if (response.status === 409) {
-      log("  The job was cancelled while it was being researched; nothing saved.");
+      const { error } = (await response.json().catch(() => ({}))) as { error?: string };
+      log(`  Nothing saved: ${error ?? "the job was cancelled while it was being researched."}`);
       return;
     }
     if (!response.ok) throw new Error(`The site answered ${response.status}: ${(await response.text()).slice(0, 300)}`);
@@ -247,10 +273,10 @@ async function main() {
       continue;
     }
     if (!response.ok) throw new Error(`Claim failed: ${response.status}`);
-    const { job, context } = (await response.json()) as { job: LookJob; context: Context };
-    log(`Researching ${job.instagramUrl} (job ${job.id})`);
+    const { job, context, revision } = (await response.json()) as { job: LookJob; context: Context; revision?: Revision };
+    log(`${revision ? "Researching again" : "Researching"} ${job.instagramUrl} (job ${job.id})`);
     try {
-      await research(job, context);
+      await research(job, context, undefined, revision);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       log(`  ✗ ${message}`);

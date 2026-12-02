@@ -57,6 +57,24 @@
 .noticeBad{background:rgba(224,0,108,.12);color:var(--rd-rani-soft);border:1px solid rgba(224,0,108,.45)}
 
 .group{margin-top:18px}
+
+/* ---------- research again ---------- */
+.revise{padding:12px;border:1px solid var(--rd-line);border-radius:10px;background:var(--rd-bg2)}
+.reviseForm{display:grid;gap:8px}
+.reviseForm label{font-size:13.5px;color:var(--rd-ink)}
+.reviseForm textarea{width:100%;box-sizing:border-box;min-height:96px;padding:10px;border-radius:8px;resize:vertical;
+  border:1px solid var(--rd-line);background:var(--rd-bg);color:var(--rd-ink);font:400 13.5px/1.5 system-ui,sans-serif}
+.reviseForm textarea:focus-visible{outline:2px solid var(--rd-rani-soft);outline-offset:1px}
+.reviseHint{margin:0;color:var(--rd-muted);font-size:12.5px}
+.reviseButton{justify-self:start;display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 14px;border-radius:8px;
+  border:1px solid var(--rd-rani-soft);background:transparent;color:var(--rd-rani-soft);font:700 13px/1 system-ui,sans-serif;cursor:pointer}
+.reviseButton:hover:not(:disabled){background:rgba(224,0,108,.12)}
+.reviseButton:focus-visible,.textButton:focus-visible{outline:2px solid var(--rd-rani-soft);outline-offset:2px}
+.noticeWait{display:flex;gap:8px;align-items:flex-start;background:rgba(240,198,116,.1);color:var(--rd-amber);border:1px solid rgba(240,198,116,.4)}
+.asked{margin:0 0 8px;padding:6px 10px;border-left:3px solid var(--rd-rani-soft);color:var(--rd-ink);font-size:13.5px;white-space:pre-wrap}
+.textButton{background:none;border:0;padding:0;color:var(--rd-muted);font:600 13px/1.4 system-ui,sans-serif;
+  text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.textButton:hover{color:var(--rd-rani-soft)}
 .group h3,.doneGroup summary{font:600 11.5px/1.3 ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase;
   color:var(--rd-muted);margin:0 0 8px}
 .group ul,.doneGroup ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}

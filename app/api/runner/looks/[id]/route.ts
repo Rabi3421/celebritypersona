@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { draftedLookJob, failLookJob, runningLookJob } from "@/lib/db/look-jobs";
-import { createDraftFromResearch, DraftRefused } from "@/lib/look-drafts";
+import { draftedLookJob, failLookJob, revisedLookJob, runningLookJob } from "@/lib/db/look-jobs";
+import { createDraftFromResearch, DraftGone, DraftRefused, reviseDraftFromResearch } from "@/lib/look-drafts";
 import { researchProblems, researchSchema } from "@/lib/look-research";
 import { reportTokenValid } from "@/lib/report/report-auth";
 
@@ -13,7 +13,8 @@ import { reportTokenValid } from "@/lib/report/report-auth";
  *
  * The research is untrusted: it is validated here, then again by the editor's
  * own outfit validation. A refusal comes back as 422 with every problem named,
- * and the job stays running so the runner can correct and resend. Nothing this
+ * and the job stays running so the runner can correct and resend. A "Research
+ * again" job rewrites its existing draft instead of making a new one. Nothing this
  * route does can publish a look.
  */
 export const dynamic = "force-dynamic";
@@ -47,13 +48,24 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const parsed = researchSchema.safeParse(body.research);
   if (!parsed.success) return reply(422, { problems: researchProblems(parsed.error) });
 
+  const by = Array.isArray(body.by) ? body.by.filter((name): name is string => typeof name === "string").slice(0, 4) : [];
+  const findings = { evidence: parsed.data.evidence, checks: parsed.data.checks, by };
   try {
+    if (job.revise) {
+      const outfitId = await reviseDraftFromResearch(job, parsed.data);
+      await revisedLookJob(job, findings);
+      return reply(200, { status: "drafted", outfitId });
+    }
     const { id: outfitId, photo } = await createDraftFromResearch(job, parsed.data);
-    const by = Array.isArray(body.by) ? body.by.filter((name): name is string => typeof name === "string").slice(0, 4) : [];
-    await draftedLookJob(id, outfitId, { evidence: parsed.data.evidence, checks: parsed.data.checks, by }, photo);
+    await draftedLookJob(id, outfitId, findings, photo);
     return reply(200, { status: "drafted", outfitId });
   } catch (error) {
     if (error instanceof DraftRefused) return reply(422, { problems: [error.message] });
+    if (error instanceof DraftGone) {
+      // Ends the round here: the runner has nothing to correct.
+      await failLookJob(id, error.message);
+      return reply(409, { error: error.message });
+    }
     throw error;
   }
 }

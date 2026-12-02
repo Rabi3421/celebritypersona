@@ -43,6 +43,17 @@ export type LookJob = {
   error?: string;
   /** The draft outfit the runner created. */
   outfitId?: number;
+  /**
+   * Set while the editor has sent the draft back for another round of
+   * research ("Research again"). The same job goes back to queued, and the
+   * runner improves the existing draft instead of making a new one. Cleared
+   * when that round ends, and kept in `revisions`.
+   */
+  revise?: LookRevision;
+  /** Why the last "Research again" round left the draft unchanged. */
+  revisionError?: string;
+  /** Earlier rounds of "Research again", oldest first. */
+  revisions?: (LookRevision & { finishedAt: string; outcome: "revised" | "failed" | "cancelled" })[];
   /** Where each fact came from, and what the editor still has to check. */
   findings?: {
     evidence: { claim: string; sources: string[]; confidence: "confirmed" | "likely" | "unverified" }[];
@@ -53,6 +64,24 @@ export type LookJob = {
     cleared?: { check: string; by: string; at: string }[];
   };
 };
+
+/** One round of "Research again": what the editor asked Claude to look into. */
+export type LookRevision = {
+  instructions: string;
+  requestedAt: string;
+  by: string;
+};
+
+/** The editor's directions for another round of research. */
+export const revisionSchema = z
+  .string()
+  .trim()
+  .min(5, "Tell Claude what to look into, e.g. “find the sandals she is wearing”.")
+  .max(1500, "Keep it under 1,500 characters.");
+
+/** The draft is with Claude again: waiting for, or in, a second round. */
+export const isRevising = (job: Pick<LookJob, "status" | "revise"> | null | undefined) =>
+  Boolean(job?.revise) && (job?.status === "queued" || job?.status === "running");
 
 /**
  * The research checks still waiting for the editor. A look made from research
@@ -67,7 +96,8 @@ export function openChecks(job: Pick<LookJob, "findings"> | null | undefined): s
 }
 
 /** The sentence Publish answers with when checks are open, or null. */
-export function reviewProblem(job: Pick<LookJob, "findings"> | null | undefined): string | null {
+export function reviewProblem(job: Pick<LookJob, "findings" | "status" | "revise"> | null | undefined): string | null {
+  if (isRevising(job)) return "Claude is researching this draft again. Wait for the new draft, or cancel the research";
   const open = openChecks(job).length;
   return open ? `${open} research check${open === 1 ? " is" : "s are"} still open. Confirm each one on the preview page first` : null;
 }
