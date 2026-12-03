@@ -1,7 +1,8 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
 import { APP_CATALOG_TAG, buildAppCatalog } from "@/lib/app-catalog";
-import { getPublishedOutfits } from "@/lib/db/content";
+import { getCelebrityViews, getOccasionViews, getPublishedOutfits } from "@/lib/db/content";
+import { buildSearchIndex } from "@/lib/search";
 
 /**
  * The app catalog, built once and shared by every app API request.
@@ -19,5 +20,24 @@ import { getPublishedOutfits } from "@/lib/db/content";
 export const getAppCatalog = unstable_cache(
   async () => buildAppCatalog(await getPublishedOutfits()),
   ["app-catalog", "v1"],
+  { tags: [APP_CATALOG_TAG], revalidate: 3600 },
+);
+
+/**
+ * The website's search index (lib/search.ts, as /search and /api/search-index
+ * build it), for GET /api/app/v1/search. Built from the merged celebrity and
+ * occasion views, not the records, so everything the site's search reaches the
+ * app's does too. Same tag and fallback as the catalog, so they refresh together.
+ */
+export const getAppSearchIndex = unstable_cache(
+  async () => {
+    const [outfits, celebrities, occasions] = await Promise.all([
+      getPublishedOutfits(),
+      getCelebrityViews(),
+      getOccasionViews(),
+    ]);
+    return buildSearchIndex({ outfits, celebrities, occasions });
+  },
+  ["app-search-index", "v1"],
   { tags: [APP_CATALOG_TAG], revalidate: 3600 },
 );

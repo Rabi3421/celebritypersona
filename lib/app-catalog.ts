@@ -7,6 +7,8 @@ import type {
   AppPhoto,
   AppPiece,
   AppPieceSide,
+  AppSearchGroupHit,
+  AppSearchResponse,
   AppSort,
 } from "@/lib/app-catalog-types";
 import {
@@ -22,6 +24,7 @@ import { piecePrice, tagFor, type PriceMode } from "@/lib/link-display";
 import { headline } from "@/lib/outfit-seo";
 import { suggestPhotoAlt } from "@/lib/photo-alt";
 import { isSpecificCredit } from "@/lib/photo-credit";
+import { searchWithFallback, type SearchEntry } from "@/lib/search";
 import { outfitSlug } from "@/lib/slugs";
 import {
   budgetSwapsOf,
@@ -335,5 +338,94 @@ export function queryCatalog(catalog: AppCatalog, query: AppListQuery): AppOutfi
     nextPage: start + query.limit < sorted.length ? page + 1 : null,
     filters,
     facets: catalog.facets,
+  };
+}
+
+/* ---------------------------------------------------------------- search */
+
+/** The website's /search page trims queries to this length too. */
+export const SEARCH_QUERY_MAX = 120;
+/** As many results as the /search page shows. */
+export const MAX_SEARCH_RESULTS = 60;
+const SUGGESTIONS_EACH = 3;
+
+export type AppSearchQuery = { q: string; limit: number };
+
+/** Reads GET /api/app/v1/search: `q` (may be empty) and `limit` (at most 60). */
+export function parseSearchQuery(
+  params: URLSearchParams,
+): { ok: true; query: AppSearchQuery } | { ok: false; message: string } {
+  const limit = positiveInt(params.get("limit"), MAX_SEARCH_RESULTS, "limit", MAX_SEARCH_RESULTS);
+  if (typeof limit === "string") return { ok: false, message: limit };
+  return { ok: true, query: { q: (params.get("q") ?? "").trim().slice(0, SEARCH_QUERY_MAX), limit } };
+}
+
+const busiest = (names: { name: string; count: number }[]) =>
+  [...names].sort((a, b) => b.count - a.count).slice(0, SUGGESTIONS_EACH).map((entry) => entry.name);
+
+/**
+ * What to offer when there is nothing to show, as on the /search page: the
+ * busiest people and occasions and the labels in the archive, so every
+ * suggestion returns something. Never the query that just failed.
+ */
+function suggestionsFor(catalog: AppCatalog, query: string): string[] {
+  const labels = [
+    ...new Set(
+      catalog.entries.flatMap(({ detail }) =>
+        detail.pieces.map((piece) => piece.original.brand ?? piece.swap.brand).filter(Boolean),
+      ),
+    ),
+  ].slice(0, SUGGESTIONS_EACH) as string[];
+  const asked = query.toLowerCase();
+  return [...busiest(catalog.facets.celebrities), ...busiest(catalog.facets.occasions), ...labels]
+    .filter((value, position, all) => all.indexOf(value) === position)
+    .filter((value) => value.trim().toLowerCase() !== asked);
+}
+
+/**
+ * Runs the website's search (lib/search.ts `searchWithFallback`, over the
+ * index `buildSearchIndex` makes for /search) and answers in the app's shapes:
+ * looks as list summaries, celebrities and occasions as filters for the list.
+ */
+export function searchCatalog(
+  catalog: AppCatalog,
+  index: SearchEntry[],
+  { q, limit }: AppSearchQuery,
+): AppSearchResponse {
+  const outcome = q
+    ? searchWithFallback(index, q, limit)
+    : { entries: [] as SearchEntry[], partial: false, matched: 0, words: 0 };
+
+  const bySlug = new Map(catalog.entries.map(({ detail }) => [detail.slug, detail]));
+  const looks: AppOutfitSummary[] = [];
+  const celebrities: AppSearchGroupHit[] = [];
+  const occasions: AppSearchGroupHit[] = [];
+
+  for (const entry of outcome.entries) {
+    if (entry.kind === "Look") {
+      // Look entries link to `/outfits/<slug>` (lib/search.ts).
+      const detail = bySlug.get(entry.href.replace(/^\/outfits\//, ""));
+      if (detail) looks.push(summaryFromDetail(detail));
+    } else if (entry.kind === "Celebrity") {
+      const count = catalog.entries.filter(({ detail }) => sameName(detail.celebrity, entry.title)).length;
+      if (count) celebrities.push({ name: entry.title, count, image: entry.image ?? null });
+    } else {
+      const count = catalog.entries.filter(({ detail }) =>
+        hasOccasion({ occasion: detail.occasions[0] ?? "", occasions: detail.occasions }, entry.title),
+      ).length;
+      if (count) occasions.push({ name: entry.title, count, image: entry.image ?? null });
+    }
+  }
+
+  const found = looks.length + celebrities.length + occasions.length;
+  return {
+    query: q,
+    celebrities,
+    occasions,
+    looks,
+    partial: outcome.partial && found > 0,
+    matched: outcome.matched,
+    words: outcome.words,
+    suggestions: found ? [] : suggestionsFor(catalog, q),
   };
 }

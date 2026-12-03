@@ -136,6 +136,41 @@ export type AppOutfitDetailResponse = { outfit: AppOutfitDetail };
 
 export type AppErrorResponse = { error: 'not_found' | 'bad_request'; message: string };
 
+/* ----------------------------------------------------------------- search */
+
+/** A celebrity or occasion that matched: open the outfit list filtered by `name`. */
+export type AppSearchGroupHit = {
+  /** The value to pass as `celebrity` or `occasion` to GET /api/app/v1/outfits. */
+  name: string;
+  /** Published looks filed under it. */
+  count: number;
+  /** Lead photo of its newest look, or null. */
+  image: string | null;
+};
+
+/**
+ * GET /api/app/v1/search?q=: the website's search (lib/search.ts, the /search
+ * page), with the same index and ranking. Brands and piece names are matched
+ * too, and they lead to the looks carrying them.
+ */
+export type AppSearchResponse = {
+  /** The query as it was searched: trimmed, at most 120 characters. */
+  query: string;
+  celebrities: AppSearchGroupHit[];
+  occasions: AppSearchGroupHit[];
+  looks: AppOutfitSummary[];
+  /** Nothing matched every word, so these match only some: say so. */
+  partial: boolean;
+  /** Words the best result matched, and words in the query. */
+  matched: number;
+  words: number;
+  /**
+   * Things to search for: the busiest celebrities, occasions and labels, never
+   * the query itself. Filled when the query is empty or found nothing.
+   */
+  suggestions: string[];
+};
+
 /* ---------------------------------------------------------------- updates */
 
 /**

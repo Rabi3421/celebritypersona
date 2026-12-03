@@ -14,6 +14,7 @@ const cache = await import("./app-api/next-cache-stub.mjs");
 const fixtures = await import("./app-api/fixtures.mjs");
 const listRoute = await import("../app/api/app/v1/outfits/route.ts");
 const detailRoute = await import("../app/api/app/v1/outfits/[slug]/route.ts");
+const searchRoute = await import("../app/api/app/v1/search/route.ts");
 const goRoute = await import("../app/go/[pieceId]/route.ts");
 const { revalidatePublicSite } = await import("../lib/revalidation.ts");
 const { tagFor } = await import("../lib/link-display.ts");
@@ -39,6 +40,13 @@ async function detail(slug) {
   const text = await res.text();
   return { status: res.status, headers: res.headers, body: text ? JSON.parse(text) : null };
 }
+
+async function search(query = "") {
+  const res = await searchRoute.GET(new Request(`${BASE}/api/app/v1/search${query}`));
+  return { status: res.status, headers: res.headers, body: await res.json() };
+}
+
+const found = (body) => body.looks.length + body.celebrities.length + body.occasions.length;
 
 async function shop(path) {
   return goRoute.GET(new Request(`${BASE}${path}`, { headers: { "user-agent": "Mozilla/5.0 (iPhone) Mobile" } }), {
@@ -267,6 +275,86 @@ test("shop: every buyPath redirects through /go to its shop and counts an app cl
     ["p-aditi-coord", "swap", null],
     ["p-aditi-coord", "swap", 2500],
   ]);
+});
+
+/* ---------------------------------------------------------------- search */
+
+test("search: a name finds the person and their looks, in the list's shapes", async () => {
+  const { status, headers, body } = await search("?q=aditi");
+  assert.equal(status, 200);
+  assert.equal(headers.get("cache-control"), "no-store");
+  assert.equal(body.query, "aditi");
+  assert.deepEqual(body.celebrities, [
+    { name: "Aditi Rao Hydari", count: 1, image: body.celebrities[0].image },
+  ]);
+  assert.match(body.celebrities[0].image, /^https:\/\/firebasestorage/);
+  assert.deepEqual(body.looks.map((look) => look.slug), [ADITI]);
+  assert.deepEqual(sorted(body.looks[0]), SUMMARY_KEYS);
+  assert.deepEqual(body.looks[0], (await list(`?slugs=${ADITI}`)).body.items[0], "same summary as the list");
+  assert.equal(body.partial, false);
+  assert.deepEqual(body.suggestions, []);
+});
+
+test("search: brands and piece names find the looks carrying them", async () => {
+  assert.deepEqual((await search("?q=Libas")).body.looks.map((l) => l.slug), [ADITI]);
+  assert.deepEqual((await search("?q=ritu%20kumar")).body.looks.map((l) => l.slug), [KAYADU]);
+  assert.deepEqual((await search("?q=co-ord")).body.looks.map((l) => l.slug), [ADITI]);
+});
+
+test("search: an occasion answers with the count the filtered list shows", async () => {
+  const { body } = await search("?q=airport");
+  assert.deepEqual(body.occasions.map((o) => o.name), ["Airport"]);
+  const listed = await list("?occasion=Airport");
+  assert.equal(body.occasions[0].count, listed.body.total);
+  assert.ok(!body.looks.some((look) => look.slug === EMPTY), "an unpublished look is never found");
+});
+
+test("search: drafts are never found", async () => {
+  for (const q of ["draft", "secret", "Draft%20Person"]) {
+    const { body } = await search(`?q=${q}`);
+    assert.ok(!JSON.stringify(body.looks).includes(DRAFT), q);
+    assert.ok(!body.celebrities.some((c) => c.name === "Draft Person"), q);
+  }
+});
+
+test("search: no look matches every word, so it says the matches are partial", async () => {
+  const { body } = await search("?q=aditi%20zzqx");
+  assert.equal(body.partial, true);
+  assert.equal(body.words, 2);
+  assert.equal(body.matched, 1);
+  assert.ok(body.looks.some((look) => look.slug === ADITI));
+});
+
+test("search: empty and failed queries offer suggestions that each find something", async () => {
+  const empty = (await search("?q=%20%20")).body;
+  assert.equal(empty.query, "");
+  assert.equal(found(empty), 0);
+  assert.ok(empty.suggestions.length > 0);
+
+  const failed = (await search("?q=zzqx")).body;
+  assert.equal(found(failed), 0);
+  assert.equal(failed.partial, false);
+  assert.ok(!failed.suggestions.some((s) => s.toLowerCase() === "zzqx"));
+  for (const idea of failed.suggestions) {
+    assert.ok(found((await search(`?q=${encodeURIComponent(idea)}`)).body) > 0, idea);
+  }
+});
+
+test("search: limit caps the results, bad limits answer 400, long queries are trimmed", async () => {
+  assert.ok((await search("?q=dress&limit=3")).body.looks.length <= 3);
+  assert.equal((await search("?q=dress&limit=0")).status, 400);
+  assert.equal((await search("?q=dress&limit=x")).body.error, "bad_request");
+  assert.equal((await search(`?q=${"a".repeat(300)}`)).body.query.length, 120);
+});
+
+test("search: refreshed with the catalog after an admin save", async () => {
+  assert.equal((await search("?q=Draft%20Person")).body.celebrities.length, 0);
+  archive.outfits.find((o) => o.slug === DRAFT).status = "published";
+  assert.equal((await search("?q=Draft%20Person")).body.celebrities.length, 0, "served from cache");
+  revalidatePublicSite();
+  const { body } = await search("?q=Draft%20Person");
+  assert.deepEqual(body.celebrities.map((c) => c.name), ["Draft Person"]);
+  assert.ok(body.looks.some((look) => look.slug === DRAFT));
 });
 
 /* ---------------------------------------------------------- revalidation */
