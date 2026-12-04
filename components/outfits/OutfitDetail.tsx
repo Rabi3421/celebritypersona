@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { publishedDay, wornBrands } from "@/lib/archive";
-import { headline } from "@/lib/outfit-seo";
+import { articleDates, headline } from "@/lib/outfit-seo";
 import { PIECE_COLOURS } from "@/lib/taxonomy";
 import { budgetBucket, budgetLabel, budgetSlug } from "@/lib/budget";
 import { BlankFrame, OutfitThumb, outfitAlt } from "@/components/site/Thumb";
@@ -94,7 +94,12 @@ export function OutfitDetail({
   const worn = new Date(`${outfit.date}T00:00:00`);
   // Looks saved before `publishedAt` existed only have the one date.
   const showWorn = Boolean(outfit.publishedAt) && outfit.date !== publishedOn;
-  const wornDateLabel = /instagram/i.test(outfit.photoCredit ?? "") ? "Posted on Instagram" : "Worn";
+  // The same "last modified" day search engines are given (articleDates),
+  // shown only once it is later than the publish day.
+  const modifiedOn = articleDates(outfit).modified.slice(0, 10);
+  const updatedOn = outfit.publishedAt && modifiedOn > publishedOn ? modifiedOn : null;
+  const updated = updatedOn ? new Date(`${updatedOn}T00:00:00`) : null;
+  const wornDateLabel =/instagram/i.test(outfit.photoCredit ?? "") ? "Posted on Instagram" : "Worn";
   // Was a hardcoded "2 days ago" on every look, whatever the truth.
   // The later of the editor's own check and the newest link check, so a look
   // whose links were confirmed this morning does not read as weeks stale.
@@ -746,6 +751,9 @@ export function OutfitDetail({
               unstyled, so the byline looks exactly as it did. */}
           <div><p>Decoded by Rabi</p><span>
             Published <time dateTime={publishedOn}>{shortDate.format(published)}</time>
+            {updated && updatedOn ? (
+              <> · Updated <time dateTime={updatedOn}>{shortDate.format(updated)}</time></>
+            ) : null}
             {" · "}
             {/* Who decoded this. The celebrity and occasion pages already
                 carried a byline; the outfit pages, which are the ones Google
