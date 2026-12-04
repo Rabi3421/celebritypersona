@@ -47,5 +47,8 @@ next-env.d.ts
 look-try-*.json
 look-scout-*.json
 
+# Looks runner: one saved run per job (scripts/runner-ui.ts)
+/runs/
+
 # Local outfit backups and SEO audits (scripts/seo-audit.ts)
 backups/

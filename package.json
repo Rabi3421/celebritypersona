@@ -28,7 +28,8 @@
     "seo:index": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/seo-reviews-index.mjs",
     "seo:research": "tsx scripts/seo-research.ts",
     "storage:check": "tsx --env-file=.env.local scripts/storage-check.ts",
-    "looks:runner": "tsx scripts/looks-runner.ts"
+    "looks:runner": "tsx scripts/looks-runner.ts",
+    "looks:dashboard": "tsx scripts/looks-runner.ts --dashboard"
   },
   "dependencies": {
     "@next/third-parties": "^16.3.4",
