@@ -4,6 +4,7 @@ import { Footer } from "@/components/site/Footer";
 import { MobileTabs } from "@/components/site/MobileTabs";
 import { Nav } from "@/components/site/Nav";
 import { ScrollEffects } from "@/components/site/ScrollEffects";
+import { publishedDay } from "@/lib/archive";
 import { celebritySlug, outfitSlug } from "@/lib/slugs";
 import { isFullySwapped, outfitPhoto, pricing } from "@/lib/types";
 import { getCelebrityViews, getPublishedOutfits } from "@/lib/db/content";
@@ -37,7 +38,7 @@ export default async function SavedPage() {
       celebrity: outfit.celebrity,
       event: outfit.event,
       occasion: outfit.occasion,
-      date: outfit.date,
+      date: publishedDay(outfit),
       photo: outfitPhoto(outfit)?.url,
       worn: money.anyPriced ? money.wornTotal : null,
       swap: money.anySwapped ? money.swapTotal : null,

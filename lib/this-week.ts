@@ -1,4 +1,5 @@
 import { hasSwap, outfitPhoto, pricing, type Outfit } from "@/lib/types";
+import { byNewest, publishedDay } from "@/lib/archive";
 import { outfitSlug } from "@/lib/slugs";
 
 /**
@@ -57,7 +58,7 @@ function toCard(outfit: Outfit, index: number, now: Date): WeekCard {
     slug: outfitSlug(outfit),
     celebrity: outfit.celebrity,
     event: outfit.event,
-    posted: posted(daysAgo(outfit.date, now)),
+    posted: posted(daysAgo(publishedDay(outfit), now)),
     tone: TONES[index % TONES.length],
     image: outfitPhoto(outfit)?.url,
     worn: money.anyPriced ? money.wornTotal : null,
@@ -83,8 +84,8 @@ export type ThisWeek = {
 };
 
 export function thisWeekFrom(outfits: Outfit[], now = new Date()): ThisWeek {
-  const newestFirst = [...outfits].sort((a, b) => b.date.localeCompare(a.date));
-  const recent = newestFirst.filter((outfit) => daysAgo(outfit.date, now) < WINDOW_DAYS);
+  const newestFirst = [...outfits].sort((a, b) => byNewest(a, b));
+  const recent = newestFirst.filter((outfit) => daysAgo(publishedDay(outfit), now) < WINDOW_DAYS);
   const fellBack = recent.length < MIN_CARDS;
   const chosen = (fellBack ? newestFirst : recent).slice(0, MAX_CARDS);
 

@@ -4,7 +4,7 @@ import { MIN_LOOKS_TO_SHOW_COUNTS } from "@/lib/thresholds";
 import Image from "next/image";
 import Link from "next/link";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { archiveTotals, celebrityNames, isNewLook, occasionNames, publishableSavingPct, hasOccasion, sameName, savingThresholds, swapPriceRange } from "@/lib/archive";
+import { archiveTotals, byNewest, celebrityNames, isNewLook, publishedDay, occasionNames, publishableSavingPct, hasOccasion, sameName, savingThresholds, swapPriceRange } from "@/lib/archive";
 import { OutfitThumb } from "@/components/site/Thumb";
 import { outfitSlug } from "@/lib/slugs";
 import { piecePrice } from "@/lib/link-display";
@@ -98,7 +98,7 @@ export function OutfitsExplorer({ outfits }: { outfits: Outfit[] }) {
       if (sort === "saving") return savingSortKey(b) - savingSortKey(a);
       if (sort === "cheap") return swapSortKey(a) - swapSortKey(b);
       if (sort === "lux") return wornSortKey(b) - wornSortKey(a);
-      return b.date.localeCompare(a.date);
+      return byNewest(a, b);
     });
   }, [outfits, anyBudget, budget, celebrities, minimumSaving, occasions, sort]);
 
@@ -174,7 +174,7 @@ export function OutfitsExplorer({ outfits }: { outfits: Outfit[] }) {
             <span id="trending-title">◆ Latest decoded looks</span><i />
           </div>
           <div className={styles.trendingRail}>
-            {[...outfits].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 8).map((outfit, index) => (
+            {[...outfits].sort((a, b) => byNewest(a, b)).slice(0, 8).map((outfit, index) => (
               <Link
                 href={`/outfits/${outfitSlug(outfit)}`}
                 className={styles.trendingCard}
@@ -398,7 +398,7 @@ function OutfitCard({ outfit, featured, saved, onSave, onQuickView }: { outfit: 
         {featured ? <span className={styles.featuredLabel}>Latest decode</span> : (
           <>
             <div className={styles.badges}>
-              <span>{shortDate(outfit.date)}</span>
+              <span>{shortDate(publishedDay(outfit))}</span>
               {isNewLook(outfit) && <b>New</b>}
               {money.allSwapped && percentage !== null && percentage >= 97 && <em>Top swap</em>}
             </div>
@@ -536,7 +536,7 @@ function QuickView({ outfit, mode, onModeChange, onClose }: { outfit: Outfit; mo
       </div>
       <div className={styles.modalBody}>
         <h2 id="quick-view-title">{outfit.celebrity}</h2>
-        <p className={styles.modalMeta}>{outfit.event} · {new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric" }).format(new Date(`${outfit.date}T00:00:00`))} · {outfit.items.length} pieces</p>
+        <p className={styles.modalMeta}>{outfit.event} · {new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric" }).format(new Date(`${publishedDay(outfit)}T00:00:00`))} · {outfit.items.length} pieces</p>
         <div className={`${styles.priceToggle} ${mode === "swap" ? styles.swapMode : ""}`} role="tablist">
           <i />
           <button type="button" role="tab" aria-selected={mode === "worn"} onClick={() => onModeChange("worn")}>As worn</button>

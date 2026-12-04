@@ -9,7 +9,7 @@ import { useSavedList } from "@/lib/saved";
 import { savingPercent, savingSortKey, swapSortKey } from "@/lib/types";
 import type { Outfit } from "@/lib/types";
 import type { OccasionView } from "@/lib/archive";
-import { bandComposition, budgetTiers } from "@/lib/archive";
+import { bandComposition, budgetTiers, byNewest, publishedDay } from "@/lib/archive";
 import styles from "@/app/occasions/[slug]/occasion-detail.module.css";
 import { dayValue, daysUntilDay, formatDay } from "@/lib/dates";
 import { plural } from "@/lib/format";
@@ -66,7 +66,7 @@ export function OccasionDetail({occasion,outfits,related}:{occasion:OccasionView
   const eventDate=picked??(hydrated?defaultEventDate(occasion.nextDate):"");
   const [budget,setBudget]=useState<number|null>(null);const [sort,setSort]=useState<SortMode>("new");const saved=useSavedList("looks");
   const verdict=useMemo(()=>deliveryVerdict(eventDate),[eventDate]);
-  const results=useMemo(()=>outfits.filter((outfit)=>!budget||swapSortKey(outfit)<=budget).sort((a,b)=>sort==="saving"?savingSortKey(b)-savingSortKey(a):sort==="cheap"?swapSortKey(a)-swapSortKey(b):b.date.localeCompare(a.date)),[budget,outfits,sort]);
+  const results=useMemo(()=>outfits.filter((outfit)=>!budget||swapSortKey(outfit)<=budget).sort((a,b)=>sort==="saving"?savingSortKey(b)-savingSortKey(a):sort==="cheap"?swapSortKey(a)-swapSortKey(b):byNewest(a, b)),[budget,outfits,sort]);
   // The bands, their counts and what sits inside each are all read off this
   // occasion's own looks; the page used to quote three fixed caps and three
   // fixed tallies whatever the archive held.
@@ -99,4 +99,4 @@ export function OccasionDetail({occasion,outfits,related}:{occasion:OccasionView
  */
 function deliveryVerdict(value:string){const days=daysUntilDay(value);const eventValue=dayValue(value);const order=eventValue===null?null:new Date(eventValue-14*86400000);const orderBy=order===null?"Choose a date":formatDay(order.toISOString().slice(0,10))??"Choose a date";if(!Number.isFinite(days))return{tone:"bad",title:"Choose a date",body:"Pick the day of the event and we'll work backwards from it.",days:0,orderBy};if(days<0)return{tone:"bad",title:"That date has passed",body:"Pick a future date and we'll work backwards from it.",days:0,orderBy};if(days>=28)return{tone:"ok",title:"You have plenty of time",body:`Order by ${orderBy} and you'll have room to try things on and exchange a size.`,days,orderBy};if(days>=14)return{tone:"warn",title:"Getting tight — order this week",body:"You have delivery time, but limited room for a size exchange.",days,orderBy};return{tone:"bad",title:"Express delivery or local shopping",body:"You are inside the comfortable online-ordering window.",days:Math.max(days,0),orderBy};}
 function SectionHeading({eyebrow,title,body}:{eyebrow:string;title:string;body?:string}){return <div className={styles.sectionHeading}><p>{eyebrow}</p><h2>{title}</h2>{body&&<span>{body}</span>}</div>;}
-function OutfitCard({outfit,saved,onSave}:{outfit:Outfit;saved:boolean;onSave:()=>void}){const cut=saving(outfit);return <article className={styles.card}><Link href={`/outfits/${outfitSlug(outfit)}`}><div><OutfitThumb outfit={outfit} sizes="(max-width:520px) 50vw, 25vw"/><span>{dateFmt.format(new Date(`${outfit.date}T00:00:00`))}</span>{cut===null?null:<b>−{cut}%</b>}</div><section><h3>{outfit.celebrity}</h3><p>{outfit.event}</p><span><CardPrice {...cardPriceValues(outfit)} /></span></section></Link><button type="button" aria-pressed={saved} onClick={onSave}>{saved?"♥":"♡"}</button></article>;}
+function OutfitCard({outfit,saved,onSave}:{outfit:Outfit;saved:boolean;onSave:()=>void}){const cut=saving(outfit);return <article className={styles.card}><Link href={`/outfits/${outfitSlug(outfit)}`}><div><OutfitThumb outfit={outfit} sizes="(max-width:520px) 50vw, 25vw"/><span>{dateFmt.format(new Date(`${publishedDay(outfit)}T00:00:00`))}</span>{cut===null?null:<b>−{cut}%</b>}</div><section><h3>{outfit.celebrity}</h3><p>{outfit.event}</p><span><CardPrice {...cardPriceValues(outfit)} /></span></section></Link><button type="button" aria-pressed={saved} onClick={onSave}>{saved?"♥":"♡"}</button></article>;}

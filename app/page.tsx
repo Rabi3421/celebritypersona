@@ -18,7 +18,7 @@ import { MobileTabs } from "@/components/site/MobileTabs";
 import { Nav } from "@/components/site/Nav";
 import { ScrollEffects } from "@/components/site/ScrollEffects";
 import { Ticker } from "@/components/site/Ticker";
-import { heroLook, homeStats, looksInGroup } from "@/lib/archive";
+import { byNewest, heroLook, homeStats, looksInGroup } from "@/lib/archive";
 import { outfitPhotos, pricing } from "@/lib/types";
 import { outfitSlug } from "@/lib/slugs";
 import type { HeroLatest } from "@/components/home/HeroShowcase";
@@ -68,7 +68,7 @@ export default async function Home() {
 
   // The newest look that has a swap and a photo, for the hero's "Just decoded" card.
   const newest = [...outfits]
-    .sort((a, b) => b.date.localeCompare(a.date))
+    .sort((a, b) => byNewest(a, b))
     .find((outfit) => pricing(outfit).anySwapped && outfitPhotos(outfit).length > 0);
   const latest: HeroLatest | null = newest
     ? {

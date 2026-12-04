@@ -74,13 +74,22 @@ export const isNewLook = (
   now = new Date(),
 ) => daysSince(publishedDay(outfit), now) < NEW_LOOK_DAYS;
 
-const newestFirst = (outfits: Outfit[]) =>
-  [...outfits].sort((a, b) => b.date.localeCompare(a.date));
+/**
+ * "Newest first" for readers: the look published on the site most recently,
+ * not the one she wore most recently. A look added today from a September
+ * post used to sink below everything worn since September.
+ */
+export const byNewest = (
+  a: Pick<Outfit, "id" | "date" | "publishedAt">,
+  b: Pick<Outfit, "id" | "date" | "publishedAt">,
+) => publishedDay(b).localeCompare(publishedDay(a)) || b.date.localeCompare(a.date) || b.id - a.id;
 
-/** The most recent date across a set of looks, in the shape they store. */
+const newestFirst = (outfits: Outfit[]) => [...outfits].sort(byNewest);
+
+/** The most recent date across a set of looks: the day one was published, or when prices were checked. */
 const latestDate = (outfits: Outfit[], field: "date" | "pricesCheckedAt" = "date") =>
   outfits.reduce<string | null>((latest, outfit) => {
-    const value = field === "date" ? outfit.date : outfit.pricesCheckedAt;
+    const value = field === "date" ? publishedDay(outfit) : outfit.pricesCheckedAt;
     if (!value) return latest;
     return !latest || value > latest ? value : latest;
   }, null);

@@ -18,7 +18,7 @@ import {
 import type { Outfit } from "@/lib/types";
 import type { CelebrityView } from "@/lib/archive";
 import styles from "@/app/celebrities/[slug]/celebrity-profile.module.css";
-import { hasOccasion } from "@/lib/archive";
+import { byNewest, hasOccasion, publishedDay } from "@/lib/archive";
 import { trackEvent } from "@/lib/analytics";
 import { CardPrice, cardPriceValues } from "@/components/site/CardPrice";
 
@@ -69,7 +69,7 @@ export function CelebrityProfile({ celebrity, outfits, similar }: { celebrity: C
       if (sort === "saving") return savingSortKey(b) - savingSortKey(a);
       if (sort === "cheap") return swapSortKey(a) - swapSortKey(b);
       if (sort === "lux") return wornSortKey(b) - wornSortKey(a);
-      return b.date.localeCompare(a.date);
+      return byNewest(a, b);
     });
   }, [occasion, outfits, sort]);
 
@@ -200,5 +200,5 @@ function ExtremeCard({ outfit, label }: { outfit:Outfit; label:string }) {
  *  rather than "−100%" beside "₹0". */
 function ProfileOutfitCard({ outfit, saved, onSave }: { outfit:Outfit; saved:boolean; onSave:()=>void }) {
   const cut = savingPercent(outfit);
-  return <article className={styles.outfitCard}><Link href={`/outfits/${outfitSlug(outfit)}`}><div><OutfitThumb outfit={outfit} sizes="(max-width:560px) 50vw, 25vw" /><span>{shortDate.format(new Date(`${outfit.date}T00:00:00`))}</span><em>{outfit.occasion}</em>{cut === null ? null : <b>−{cut}%</b>}</div><section><h3>{outfit.event}</h3><p>{outfit.occasion}</p><span><CardPrice {...cardPriceValues(outfit)} /></span></section></Link><button type="button" aria-pressed={saved} onClick={onSave}>{saved?"♥":"♡"}</button></article>;
+  return <article className={styles.outfitCard}><Link href={`/outfits/${outfitSlug(outfit)}`}><div><OutfitThumb outfit={outfit} sizes="(max-width:560px) 50vw, 25vw" /><span>{shortDate.format(new Date(`${publishedDay(outfit)}T00:00:00`))}</span><em>{outfit.occasion}</em>{cut === null ? null : <b>−{cut}%</b>}</div><section><h3>{outfit.event}</h3><p>{outfit.occasion}</p><span><CardPrice {...cardPriceValues(outfit)} /></span></section></Link><button type="button" aria-pressed={saved} onClick={onSave}>{saved?"♥":"♡"}</button></article>;
 }

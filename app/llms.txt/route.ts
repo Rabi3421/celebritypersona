@@ -1,5 +1,6 @@
 import { getCelebrityViews, getOccasionViews, getPublishedOutfits } from "@/lib/db/content";
 import { celebritySlug, occasionSlug, outfitSlug } from "@/lib/slugs";
+import { byNewest } from "@/lib/archive";
 import { site } from "@/lib/site-config";
 import { hasSubstance, pricing } from "@/lib/types";
 
@@ -34,7 +35,7 @@ export async function GET() {
   // worth citing either.
   const published = outfits
     .filter(hasSubstance)
-    .sort((a, b) => b.date.localeCompare(a.date));
+    .sort((a, b) => byNewest(a, b));
 
   const lookLine = (outfit: (typeof published)[number]) => {
     const money = pricing(outfit);

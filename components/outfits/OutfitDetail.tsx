@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { wornBrands } from "@/lib/archive";
+import { publishedDay, wornBrands } from "@/lib/archive";
 import { headline } from "@/lib/outfit-seo";
 import { PIECE_COLOURS } from "@/lib/taxonomy";
 import { budgetBucket, budgetLabel, budgetSlug } from "@/lib/budget";
@@ -86,7 +86,15 @@ export function OutfitDetail({
   const [shareCopied, setShareCopied] = useState(false);
   const ctaRef = useRef<HTMLButtonElement>(null);
   const viewTracked = useRef(false);
-  const published = new Date(`${outfit.date}T00:00:00`);
+  // Two different days: when the look went up on this site, and when she
+  // wore or posted it. The page used to show only the second and call it
+  // "Published", so a look added today read as months old.
+  const publishedOn = publishedDay(outfit);
+  const published = new Date(`${publishedOn}T00:00:00`);
+  const worn = new Date(`${outfit.date}T00:00:00`);
+  // Looks saved before `publishedAt` existed only have the one date.
+  const showWorn = Boolean(outfit.publishedAt) && outfit.date !== publishedOn;
+  const wornDateLabel = /instagram/i.test(outfit.photoCredit ?? "") ? "Posted on Instagram" : "Worn";
   // Was a hardcoded "2 days ago" on every look, whatever the truth.
   // The later of the editor's own check and the newest link check, so a look
   // whose links were confirmed this morning does not read as weeks stale.
@@ -377,7 +385,12 @@ export function OutfitDetail({
                   answers on. `nameSlug` was already imported here; the whole
                   site now derives these two the one way. */}
               <div>
-                <time dateTime={outfit.date}>{longDate.format(published)}</time> ·{" "}
+                <time dateTime={publishedOn}>{longDate.format(published)}</time> ·{" "}
+                {showWorn ? (
+                  <>
+                    {wornDateLabel} <time dateTime={outfit.date}>{shortDate.format(worn)}</time> ·{" "}
+                  </>
+                ) : null}
                 <Link href={`/occasions/${nameSlug(outfit.occasion)}`}>{outfit.occasion} looks</Link> ·{" "}
                 <Link href={`/celebrities/${nameSlug(outfit.celebrity)}`}>{outfit.celebrity} archive</Link>
               </div>
@@ -732,7 +745,7 @@ export function OutfitDetail({
               readable by a person and by nothing else. `<time>` is inline and
               unstyled, so the byline looks exactly as it did. */}
           <div><p>Decoded by Rabi</p><span>
-            Published <time dateTime={outfit.date}>{shortDate.format(published)}</time>
+            Published <time dateTime={publishedOn}>{shortDate.format(published)}</time>
             {" · "}
             {/* Who decoded this. The celebrity and occasion pages already
                 carried a byline; the outfit pages, which are the ones Google
@@ -808,7 +821,7 @@ function RelatedRail({
               {/* The look's own title: every card in "More from her" used to
                   carry the same H3, her name. */}
               <h3>{headline(outfit)}</h3>
-              <p>{outfit.event} · {shortDate.format(new Date(`${outfit.date}T00:00:00`))}</p>
+              <p>{outfit.event} · {shortDate.format(new Date(`${publishedDay(outfit)}T00:00:00`))}</p>
               <RelatedPrice outfit={outfit} />
             </section>
           </Link>
