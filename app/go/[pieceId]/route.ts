@@ -62,10 +62,13 @@ export async function GET(request: Request, { params }: Params) {
   if (budgetIndex !== null && !budgetSwap) return NextResponse.redirect(look, 302);
   const link = budgetSwap ? budgetSwap.link : pieceLink(piece, side);
 
-  // Not buyable covers pending, sold out and dead. The page should not have
-  // drawn a button at all, so this is a stale tab or a guessed URL: send the
-  // reader to the look, where the current state is shown honestly.
-  if (!isBuyable(link)) return NextResponse.redirect(look, 302);
+  // Not buyable covers pending, sold out and dead. Pending and dead get no
+  // link on the page, so this is a stale tab or a guessed URL: send the
+  // reader to the look, where the current state is shown honestly. A sold-out
+  // original keeps a quiet "View at the shop" link (shops restock), so that
+  // one is followed.
+  const followable = Boolean(link) && (isBuyable(link) || link!.status === "sold_out");
+  if (!link || !followable) return NextResponse.redirect(look, 302);
 
   const target = linkTarget(link);
 

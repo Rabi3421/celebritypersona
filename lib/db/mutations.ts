@@ -10,6 +10,7 @@ import { storageDeleteAllowed } from "@/lib/db-guard";
 import { ARCHIVE_HUBS, pingIndexNow } from "@/lib/indexnow";
 import { hasSwap, hasWornPrice, isPublished, MAILABLE, outfitOccasions, outfitPhotos } from "@/lib/types";
 import { keepBudgetSwapStatus } from "@/lib/budget-swaps";
+import { keepStockFacts } from "@/lib/stock-check";
 import { withUniquePieceIds } from "@/lib/piece-ids";
 
 /** Piece ids already used by other looks: all of them, or only older looks' (id below `olderThan`). */
@@ -338,7 +339,7 @@ export async function updateOutfit(
   const db = await getDb();
   const collection = db.collection<Outfit>("outfits");
   const previous = await collection.findOne({ id });
-  input = { ...input, items: keepBudgetSwapStatus(input.items, previous?.items ?? []) };
+  input = { ...input, items: keepStockFacts(keepBudgetSwapStatus(input.items, previous?.items ?? []), previous?.items ?? []) };
   // An id shared with an OLDER look is given up here (the older look keeps it and its clicks).
   const takenByOlder = await pieceIdsElsewhere(input.items.map((item) => item.id ?? ""), id, id);
   input = withUniquePieceIds(input, takenByOlder, randomUUID).look;

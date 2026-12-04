@@ -104,6 +104,13 @@ export const adminRoutes: AdminRoute[] = [
     description: "Corrections and swap suggestions from readers",
   },
   {
+    href: "/admin/price-changes",
+    label: "Price changes",
+    icon: "reports",
+    group: "Operations",
+    description: "Prices the morning stock check found changed at the shop",
+  },
+  {
     href: "/admin/requests",
     label: "Requests",
     icon: "requests",

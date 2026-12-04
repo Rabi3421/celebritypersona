@@ -24,8 +24,10 @@ import {
   pricing,
   wornLabel,
   type OutfitItem,
+  type PieceLink,
 } from "@/lib/types";
 import { piecePrice, sideOf, tagFor } from "@/lib/link-display";
+import { stockLine } from "@/lib/stock-check";
 
 /** Both halves of a look, rendered together so neither depends on hydration. */
 const PRICE_MODES: PriceMode[] = ["worn", "swap"];
@@ -478,6 +480,8 @@ export function OutfitDetail({
                     <span className={`${styles.stockTag} ${tagFor(item, pane).archived ? styles.archived : ""}`}>
                       {tagFor(item, pane).text}
                     </span>
+                    <StockFacts link={pieceLink(item, sideOf(pane))} />
+
                     {item.note ? <em className={styles.lineNote}>{item.note}</em> : null}
                     {/* Swaps at other budgets, on the swap list only, so each
                         appears once in the HTML. Cheapest first. */}
@@ -544,6 +548,17 @@ export function OutfitDetail({
                         onClick={() => trackProductClick(index)}
                       >
                         Buy
+                      </a>
+                    ) : pieceLink(item, sideOf(pane))?.status === "sold_out" ? (
+                      // Shops restock: the real piece stays one click away, plainly marked.
+                      <a
+                        className={styles.soldOutLink}
+                        href={`/go/${item.id}?side=${sideOf(pane)}&from=${encodeURIComponent(`/outfits/${slug}`)}`}
+                        target="_blank"
+                        rel="sponsored nofollow noopener"
+                        onClick={() => trackProductClick(index)}
+                      >
+                        View · sold out
                       </a>
                     ) : null}
                   </div>
@@ -788,6 +803,41 @@ export function OutfitDetail({
 }
 
 /** The rail used to print the stored ₹0 as a swap price. */
+/**
+ * What the morning stock check read off the shop's page: in stock, sold out
+ * or made to order, when it was checked, and the sizes the shop lists (sold-out
+ * ones struck through). Nothing is drawn for a link that has not been read.
+ */
+function StockFacts({ link }: { link: PieceLink | undefined }) {
+  const line = stockLine(link);
+  const sizes = link?.status === "dead" ? [] : (link?.sizes ?? []);
+  if (!line && !sizes.length) return null;
+  return (
+    <>
+      {line ? (
+        <p className={styles.stock}>
+          <span className={styles[line.tone]}>{line.text}</span>
+          {link?.checkedAt ? (
+            <span>
+              checked <time dateTime={link.checkedAt}>{shortDate.format(new Date(`${link.checkedAt}T00:00:00`))}</time>
+            </span>
+          ) : null}
+        </p>
+      ) : null}
+      {sizes.length ? (
+        <ul className={styles.sizes} aria-label="Sizes at the shop">
+          {sizes.map((size) => (
+            <li key={size.label} className={size.available ? undefined : styles.gone} title={size.available ? "Available" : "Sold out in this size"}>
+              {size.label}
+              {size.available ? null : <span className={styles.srOnly}> (sold out)</span>}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </>
+  );
+}
+
 function RelatedPrice({ outfit }: { outfit: Outfit }) {
   return (
     <span>

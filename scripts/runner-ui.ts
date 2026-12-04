@@ -316,7 +316,7 @@ export type RunSummary = {
   jobId: string;
   instagramUrl: string;
   celebrity: string | null;
-  outcome: "drafted" | "tried" | "nothing-saved" | "failed";
+  outcome: "drafted" | "tried" | "nothing-saved" | "failed" | "stock";
   error?: string;
   startedAt: string;
   ms: number;
@@ -348,6 +348,11 @@ export function todayStats(): Today {
     if (!existsSync(file)) continue;
     try {
       const run = JSON.parse(readFileSync(file, "utf8")) as RunSummary;
+      // The morning stock check is not a look: its cost counts, its run does not.
+      if (run.outcome === "stock") {
+        today.cost += run.cost;
+        continue;
+      }
       if (run.outcome === "drafted") today.drafted++;
       else if (run.outcome === "failed") today.failed++;
       else today.other++;

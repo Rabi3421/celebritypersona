@@ -54,9 +54,23 @@ export type PieceLink = {
   affiliateUrl?: string;
   network: LinkNetwork;
   status: LinkStatus;
-  /** YYYY-MM-DD, written by `npm run check:links`. */
+  /** YYYY-MM-DD, written by `npm run check:links` and the morning stock check. */
   checkedAt?: string;
+  /** The sizes the shop lists, in its order, as the morning stock check last
+   *  read them off the product page. Absent until a page has been read. */
+  sizes?: SizeStock[];
+  /** The shop makes it to order, with its lead time when the page gives one
+   *  ("4–6 weeks"). Absent when the page did not say so. */
+  madeToOrder?: { leadTime?: string };
+  /** A price on the shop's page that differs from ours, waiting for an editor
+   *  on /admin/price-changes. Prices are never changed by the check itself. */
+  priceChange?: { price: number; seenAt: string };
+  /** A changed price the editor chose not to take; not raised again. */
+  priceDismissed?: number;
 };
+
+/** One size on a shop's page, and whether it can be bought in that size. */
+export type SizeStock = { label: string; available: boolean };
 
 /** A swap at another budget than the piece's main swap. */
 export type BudgetSwap = { brand: string; price: number; link: PieceLink };

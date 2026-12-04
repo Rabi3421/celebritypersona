@@ -25,6 +25,14 @@ export type ShopProduct = {
   currency?: string;
   inStock?: boolean;
   image?: string;
+  /** The page had product data on it, even if no price could be read. */
+  readable?: boolean;
+  /** The shop answered 404 or 410: the page is gone. */
+  gone?: boolean;
+  /** Sizes the page lists, in its order, and whether each can be bought. */
+  sizes?: { label: string; available: boolean }[];
+  /** Made to order (with the lead time when given), or null when the page did not say so. */
+  madeToOrder?: { leadTime?: string } | null;
 };
 
 const BLOCKED = /access denied|forbidden|captcha|are you a (human|robot)|unusual traffic|request blocked|too many requests/i;
@@ -60,7 +68,36 @@ function extract() {
     out.currency = offer.priceCurrency ?? (offer.priceSpecification as { priceCurrency?: unknown })?.priceCurrency;
     const availability = offers.map((item) => String(item.availability ?? "")).join(" ");
     if (availability) out.inStock = /InStock|PreOrder|BackOrder|LimitedAvailability|MadeToOrder/i.test(availability);
+    if (/MadeToOrder/i.test(availability)) out.madeToOrderLd = true;
     out.image = [product.image].flat()[0];
+  }
+  // Sizes, only where the page's own data names them: a ProductGroup's
+  // variants, or offers that each carry a size.
+  const sized: { label: string; available: boolean }[] = [];
+  const group = nodes.find((node) => [node["@type"]].flat().some((type) => String(type).toLowerCase() === "productgroup"));
+  for (const variant of [(group ?? product)?.hasVariant].flat().filter(Boolean) as Record<string, unknown>[]) {
+    const size = variant.size;
+    const label = typeof size === "string" ? size : (size as { name?: string } | undefined)?.name;
+    const offer = [variant.offers].flat()[0] as Record<string, unknown> | undefined;
+    if (label) sized.push({ label: String(label).trim(), available: !/OutOfStock|SoldOut|Discontinued/i.test(String(offer?.availability ?? "")) });
+  }
+  if (!sized.length && product) {
+    for (const offer of [product.offers].flat().filter(Boolean) as Record<string, unknown>[]) {
+      const item = offer.itemOffered as Record<string, unknown> | undefined;
+      const label = offer.size ?? item?.size;
+      if (typeof label === "string" && label.trim()) sized.push({ label: label.trim(), available: !/OutOfStock|SoldOut|Discontinued/i.test(String(offer.availability ?? "")) });
+    }
+  }
+  out.sizes = sized;
+  // "Made to order", and the lead time if it is written next to it.
+  const body = document.body?.innerText ?? "";
+  const made = /made[\s-]to[\s-]order|custom[\s-]made|made on order/i.exec(body);
+  if (made) {
+    const near = body.slice(made.index, made.index + 160);
+    const lead = /(\d+\s*(?:[-–]|to)\s*\d+|\d+)\s*(working days|business days|days|weeks)/i.exec(near);
+    // Without a lead time beside it the words are too often a menu link
+    // ("Made to order collection") to count.
+    if (lead) out.madeToOrderText = `${lead[1].replace(/\s*(?:-|to)\s*/i, "–")} ${lead[2].toLowerCase()}`;
   }
   const meta = (property: string) =>
     document.querySelector(`meta[property="${property}"], meta[name="${property}"]`)?.getAttribute("content") ?? undefined;
@@ -82,14 +119,28 @@ async function shopifyFallback(page: import("playwright-core").Page) {
     const response = await fetch(`${location.pathname.replace(/\/$/, "")}.js`, { headers: { accept: "application/json" } });
     if (!response.ok) return null;
     const product = await response.json();
-    const variants = (product.variants ?? []) as { price: number; available: boolean }[];
+    const variants = (product.variants ?? []) as { price: number; available: boolean; options?: string[]; option1?: string; option2?: string; option3?: string }[];
     const currency = (window as unknown as { Shopify?: { currency?: { active?: string } } }).Shopify?.currency?.active;
+    // The option called "Size" (Shopify names them; the default one is "Title").
+    const names = ((product.options ?? []) as (string | { name?: string })[]).map((option) => (typeof option === "string" ? option : (option.name ?? "")));
+    const at = names.findIndex((name) => /size/i.test(name));
+    const sizes: { label: string; available: boolean }[] = [];
+    if (at >= 0) {
+      for (const variant of variants) {
+        const label = String(variant.options?.[at] ?? [variant.option1, variant.option2, variant.option3][at] ?? "").trim();
+        if (!label) continue;
+        const known = sizes.find((size) => size.label === label);
+        if (known) known.available ||= Boolean(variant.available);
+        else sizes.push({ label, available: Boolean(variant.available) });
+      }
+    }
     return {
       name: product.title as string,
       brand: product.vendor as string,
       price: variants.length ? Math.min(...variants.map((variant) => variant.price)) / 100 : undefined,
       inStock: variants.some((variant) => variant.available),
       currency,
+      sizes,
     };
   });
 }
@@ -122,23 +173,31 @@ export async function readProduct(url: string, browser?: Browser): Promise<ShopP
     if (status === 403 || status === 429 || status === 503 || BLOCKED.test(`${found.title} ${found.text}`.slice(0, 300))) {
       return { url, ok: false, problem: `blocked by the shop (HTTP ${status}); open it by hand` };
     }
+    if (status === 404 || status === 410) return { url, ok: false, gone: true, problem: `HTTP ${status}: the page is gone` };
     if (status >= 400) return { url, ok: false, problem: `HTTP ${status}` };
-    const shopify = found.price ? null : await shopifyFallback(page).catch(() => null);
+    // Shopify's own product data is read whenever the page is a Shopify
+    // product: it is where the sizes and their stock are.
+    const shopify = await shopifyFallback(page).catch(() => null);
     const name = String(shopify?.name ?? found.name ?? "").trim() || undefined;
-    const price = toNumber(shopify?.price ?? found.price);
+    const price = toNumber(found.price ?? shopify?.price);
     if (!found.isProductPage && !shopify) {
       return { url: page.url(), ok: false, problem: "not a product page (no product data found)", name };
     }
+    const sizes = (shopify?.sizes?.length ? shopify.sizes : (found.sizes as ShopProduct["sizes"])) ?? [];
+    const leadTime = typeof found.madeToOrderText === "string" ? found.madeToOrderText : undefined;
     return {
       url: page.url(),
       ok: Boolean(name && price),
+      readable: true,
       ...(name && price ? {} : { problem: "product page without a readable price" }),
       name,
       brand: (shopify?.brand ?? (found.brand as string | undefined))?.trim() || undefined,
       price,
-      currency: String(shopify?.currency ?? found.currency ?? "").toUpperCase() || undefined,
+      currency: String(found.currency ?? shopify?.currency ?? "").toUpperCase() || undefined,
       inStock: (shopify?.inStock ?? found.inStock) as boolean | undefined,
       image: typeof found.image === "string" ? found.image : undefined,
+      ...(sizes.length ? { sizes: sizes.slice(0, 40).map((size) => ({ label: size.label.slice(0, 40), available: size.available })) } : {}),
+      madeToOrder: found.madeToOrderLd || leadTime ? (leadTime ? { leadTime } : {}) : null,
     };
   } catch (error) {
     const message = error instanceof Error ? error.message.split("\n")[0] : String(error);
@@ -150,12 +209,17 @@ export async function readProduct(url: string, browser?: Browser): Promise<ShopP
 }
 
 /** Reads several pages with one browser, one at a time, a moment apart. */
-export async function readProducts(urls: string[]): Promise<ShopProduct[]> {
+export async function readProducts(
+  urls: string[],
+  onRead?: (product: ShopProduct, index: number, before: boolean) => void,
+): Promise<ShopProduct[]> {
   const browser = await chromium.launch({ channel: "chrome", headless: true });
   try {
     const results: ShopProduct[] = [];
-    for (const url of urls) {
+    for (const [index, url] of urls.entries()) {
+      onRead?.({ url, ok: false }, index, true);
       results.push(await readProduct(url, browser));
+      onRead?.(results[index], index, false);
       await new Promise((resolve) => setTimeout(resolve, 1500));
     }
     return results;

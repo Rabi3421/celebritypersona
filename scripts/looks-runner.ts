@@ -29,14 +29,16 @@
  *   LOOKS_RUNNER_TOKEN  default: read from %USERPROFILE%\.celebritypersona-monitor\looks-runner-token
  */
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import type { StockEvent, StockEventKind, StockRead, StockTarget } from "@/lib/stock-check";
+import type { SizeStock } from "@/lib/types";
 import { extractJson, researchProblems, researchSchema, type LookResearch } from "@/lib/look-research";
 import { researchSeoProblems } from "@/lib/look-research-seo";
 import type { LookJob } from "@/lib/look-jobs";
 import { PIECE_CATEGORIES, PIECE_COLOUR_NAMES } from "@/lib/taxonomy";
-import { readProducts } from "./shop-reader";
+import { readProducts, type ShopProduct } from "./shop-reader";
 import {
   Tally,
   banner,
@@ -62,6 +64,7 @@ import {
   setStatus,
   startDashboard,
   startRecording,
+  shortUrl,
   stepLine,
   stopDashboard,
   stopRecording,
@@ -78,6 +81,14 @@ const ONCE = process.argv.includes("--once");
 /** Full-screen view: queue, today's totals and the live feed (npm run looks:dashboard). */
 const DASHBOARD = process.argv.includes("--dashboard");
 const QUEUE_EVERY_MS = 20_000;
+/** npm run looks:stock: the morning stock check alone (skipped if it already ran today, unless --force). */
+const STOCK = process.argv.includes("--stock");
+const FORCE = process.argv.includes("--force");
+/** The full check runs once a day, from this hour (local time). */
+const STOCK_HOUR = 8;
+const STOCK_MARK = join(homedir(), ".celebritypersona-monitor", "stock-check.json");
+/** Pages the code could not read that Claude may read, per day. */
+const CLAUDE_STOCK_PER_DAY = 10;
 const IDLE_MS = 60_000;
 /** One look's research; past this the run is stopped and the job marked failed. */
 const CLAUDE_TIMEOUT_MS = 25 * 60_000;
@@ -384,6 +395,8 @@ async function research(job: LookJob, context: Context, tryOut?: { photoFile?: s
       `${clip(`${checked.research.celebrity} · ${checked.research.event}`, 90)} · ${elapsed(Date.now() - started)} · $${tally.cost.toFixed(2)}`,
       { url: preview },
     );
+    // Sizes and stock on the draft from the start, rather than from tomorrow morning.
+    await stockCheck({ outfitId }).catch((error) => log(`  ${yellow("!")} Could not check stock on the draft: ${error instanceof Error ? error.message : error}`));
   } catch (error) {
     failure = error instanceof Error ? error.message : String(error);
     throw error;
@@ -413,6 +426,226 @@ async function research(job: LookJob, context: Context, tryOut?: { photoFile?: s
   }
 }
 
+// ── The morning stock check ──────────────────────────────────────────────────
+
+/** Which day the full check last ran, and how many pages Claude read that day. */
+type StockMark = { date: string; claude: number };
+const localDay = () => {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+};
+const readMark = (): StockMark => {
+  try {
+    const mark = JSON.parse(readFileSync(STOCK_MARK, "utf8")) as StockMark;
+    return mark.date === localDay() ? mark : { date: "", claude: 0 };
+  } catch {
+    return { date: "", claude: 0 };
+  }
+};
+const writeMark = (mark: StockMark) => {
+  mkdirSync(dirname(STOCK_MARK), { recursive: true });
+  writeFileSync(STOCK_MARK, JSON.stringify(mark));
+};
+/** True from 08:00 on a day the full check has not run yet. */
+const stockDue = () => new Date().getHours() >= STOCK_HOUR && readMark().date !== localDay();
+
+const sizeText = (sizes: SizeStock[] | undefined) => {
+  if (!sizes?.length) return "";
+  const out = sizes.filter((size) => !size.available).map((size) => size.label);
+  return ` · ${sizes.length} sizes${out.length ? ` (${out.join(", ")} sold out)` : ""}`;
+};
+
+const toRead = (product: ShopProduct): StockRead => ({
+  readable: Boolean(product.readable),
+  ...(product.gone ? { gone: true } : {}),
+  ...(product.inStock !== undefined ? { inStock: product.inStock } : {}),
+  ...(product.sizes?.length ? { sizes: product.sizes } : {}),
+  ...(product.readable ? { madeToOrder: product.madeToOrder ?? null } : {}),
+  ...(product.price ? { price: product.price } : {}),
+  ...(product.currency ? { currency: product.currency } : {}),
+  by: "code",
+  ...(product.problem ? { problem: product.problem.slice(0, 300) } : {}),
+});
+
+/** What Claude must answer for a page the code could not read. */
+const claudeStockPrompt = (target: StockTarget) => `You are checking one product page for a fashion site's stock check. Nothing else.
+
+Product page: ${target.url}
+Piece: ${target.piece} (sold by ${target.retailer})
+
+Open the page with WebFetch. If it redirects or will not load, you may use WebSearch once to find the same product on the same shop. Read only what the page itself says right now.
+
+Reply with one JSON object and nothing else:
+{"readable": true|false, "inStock": true|false|null, "sizes": [{"label": "M", "available": true}], "madeToOrder": {"leadTime": "4–6 weeks"} | null, "price": 1299 | null, "currency": "INR" | null, "evidence": "a short quote from the page"}
+
+Rules: "readable" is false if you could not load this product's own page. Never guess — use null (or [] for sizes) when the page does not say. Prices in whole units of the page's currency.`;
+
+/** Reads a page with Claude (web fetch only). Null when Claude could not read it either. */
+async function claudeRead(target: StockTarget, tally: Tally): Promise<StockRead | null> {
+  const dir = mkdtempSync(join(tmpdir(), "cp-stock-"));
+  try {
+    const envelope = await claude(dir, claudeStockPrompt(target), tally, `Claude is reading ${shortUrl(target.url, 50)}`);
+    const raw = extractJson(envelope.result) as Record<string, unknown>;
+    if (raw.readable !== true) return null;
+    const sizes = Array.isArray(raw.sizes)
+      ? (raw.sizes as { label?: unknown; available?: unknown }[])
+          .filter((size) => typeof size.label === "string" && size.label.trim() && typeof size.available === "boolean")
+          .map((size) => ({ label: String(size.label).trim().slice(0, 40), available: Boolean(size.available) }))
+          .slice(0, 40)
+      : [];
+    const made = raw.madeToOrder as { leadTime?: unknown } | null | undefined;
+    const price = typeof raw.price === "number" && raw.price > 0 ? Math.round(raw.price) : undefined;
+    return {
+      readable: true,
+      ...(typeof raw.inStock === "boolean" ? { inStock: raw.inStock } : {}),
+      ...(sizes.length ? { sizes } : {}),
+      madeToOrder: made && typeof made === "object" ? (typeof made.leadTime === "string" && made.leadTime.trim() ? { leadTime: made.leadTime.trim().slice(0, 60) } : {}) : null,
+      ...(price ? { price } : {}),
+      ...(typeof raw.currency === "string" && raw.currency ? { currency: raw.currency.toUpperCase().slice(0, 8) } : {}),
+      by: "claude",
+      ...(typeof raw.evidence === "string" ? { problem: `Claude: “${raw.evidence.slice(0, 200)}”` } : {}),
+    };
+  } catch (error) {
+    log(`       ${red("✗")} ${dim(clip(error instanceof Error ? error.message : String(error), 140))}`);
+    return null;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+const EVENT_WORDS: Record<StockEventKind, string> = {
+  sold_out: "now sold out",
+  back_in_stock: "back in stock",
+  gone: "page removed by the shop",
+  price_change: "price changed (waiting for you)",
+  sizes_changed: "sizes changed",
+  unreadable: "could not be read",
+};
+
+/**
+ * Reads every product page (or one look's) and sends what each said to the
+ * site, which applies it by the rules in lib/stock-check.ts. Pages the code
+ * cannot read go to Claude, up to CLAUDE_STOCK_PER_DAY a day, on the full
+ * morning check only.
+ */
+async function stockCheck(options: { outfitId?: number } = {}) {
+  const full = options.outfitId === undefined;
+  const started = Date.now();
+  const tally = new Tally();
+  if (full) {
+    startRecording("stock");
+    writeMark({ ...readMark(), date: localDay() });
+    log(`${bold("▶ Morning stock check")} ${dim("· originals, swaps and budget swaps")}`);
+    dashboardJob({ id: "stock", url: "morning stock check", celebrity: null, revising: false, started, tally });
+  } else {
+    log(`  ${cyan("◆")} Checking stock and sizes on the draft's links…`);
+  }
+  try {
+    const response = await site("/api/runner/stock/targets", full ? {} : { outfitId: options.outfitId });
+    if (!response.ok) throw new Error(`The site answered ${response.status} for the links to check.`);
+    const { targets } = (await response.json()) as { targets: StockTarget[] };
+    const urls = [...new Set(targets.map((target) => target.url))];
+    if (full) log(`  ${urls.length} product page(s) on ${new Set(targets.map((target) => target.outfitId)).size} look(s)`);
+    if (!urls.length) return;
+
+    const reads = new Map<string, StockRead>();
+    const products = await readProducts(urls, (product, index, before) => {
+      if (before) {
+        setStatus(`Reading page ${index + 1} of ${urls.length} · ${shortUrl(product.url, 60)}`, index === 0);
+        return;
+      }
+      const target = targets.find((t) => t.url === urls[index])!;
+      const name = `${target.retailer} · ${clip(target.piece, 40)}`;
+      if (product.gone) log(`    ${red("✗")} ${name} ${red("— the page is gone")}`);
+      else if (!product.readable) log(`    ${yellow("?")} ${name} ${dim(`— ${product.problem ?? "could not read"}`)}`);
+      else {
+        const stock = product.inStock === false ? red("sold out") : green("in stock");
+        const made = product.madeToOrder ? ` · made to order${product.madeToOrder.leadTime ? ` (${product.madeToOrder.leadTime})` : ""}` : "";
+        const price = product.price ? ` · ${product.currency ?? ""} ${product.price.toLocaleString("en-IN")}` : "";
+        log(`    ${green("✓")} ${name} — ${stock}${sizeText(product.sizes)}${made}${dim(price)}`);
+      }
+    }).finally(clearStatus);
+    products.forEach((product, index) => reads.set(urls[index], toRead(product)));
+
+    // Claude for what the code could not read (never for a page that is plainly gone).
+    if (full) {
+      const mark = readMark();
+      const unread = urls.filter((url) => !reads.get(url)!.readable && !reads.get(url)!.gone);
+      const allowed = Math.max(0, CLAUDE_STOCK_PER_DAY - mark.claude);
+      if (unread.length && allowed) log(`  ${cyan("◆")} Asking Claude to read ${Math.min(unread.length, allowed)} page(s) the code could not ${dim(`(${mark.claude}/${CLAUDE_STOCK_PER_DAY} used today)`)}`);
+      for (const url of unread.slice(0, allowed)) {
+        const target = targets.find((t) => t.url === url)!;
+        const read = await claudeRead(target, tally);
+        writeMark({ ...readMark(), date: localDay(), claude: readMark().claude + 1 });
+        if (read) {
+          reads.set(url, read);
+          log(`    ${green("✓")} ${target.retailer} · ${clip(target.piece, 40)} — ${read.inStock === false ? red("sold out") : green("readable")}${sizeText(read.sizes)} ${dim("(by Claude)")}`);
+        } else log(`    ${yellow("?")} ${target.retailer} · ${clip(target.piece, 40)} ${dim("— Claude could not read it either; left as it was")}`);
+      }
+      if (unread.length > allowed) log(`  ${dim(`${unread.length - allowed} unreadable page(s) left for tomorrow (Claude's daily limit).`)}`);
+    }
+
+    const results = targets.map((target) => ({ outfitId: target.outfitId, itemId: target.itemId, slot: target.slot, url: target.url, read: reads.get(target.url)! }));
+    const events: StockEvent[] = [];
+    let looksChanged = 0;
+    for (let i = 0; i < results.length; i += 200) {
+      const saved = await site("/api/runner/stock/results", { results: results.slice(i, i + 200) });
+      if (!saved.ok) throw new Error(`The site refused the stock results (${saved.status}): ${(await saved.text()).slice(0, 200)}`);
+      const summary = (await saved.json()) as { looksChanged: number; events: StockEvent[] };
+      events.push(...summary.events);
+      looksChanged += summary.looksChanged;
+    }
+
+    const count = (kind: StockEventKind) => events.filter((event) => event.kind === kind).length;
+    const unreadable = new Set(events.filter((event) => event.kind === "unreadable").map((event) => event.url)).size;
+    const lines = [`  ${bold(full ? "Stock check done" : "Draft stock checked")} ${dim(`· ${urls.length} page(s) · ${looksChanged} look(s) changed on the site`)}`];
+    for (const event of events.filter((e) => e.kind !== "unreadable")) {
+      const target = targets.find((t) => t.url === event.url);
+      lines.push(`    ${event.kind === "back_in_stock" ? green("↑") : event.kind === "price_change" ? yellow("₹") : red("↓")} ${clip(`${target?.celebrity ?? ""} · ${event.piece} (${event.slot}) · ${target?.retailer ?? ""}`, 80)} — ${EVENT_WORDS[event.kind]}${event.kind === "price_change" && event.detail ? ` ${dim(event.detail)}` : ""}`);
+    }
+    if (unreadable) lines.push(`    ${yellow("?")} ${unreadable} page(s) could not be read; their status was left as it was.`);
+    if (count("price_change")) lines.push(`    Approve or keep prices: ${cyan(`${SITE}/admin/price-changes`)}`);
+    block(lines);
+
+    if (full) {
+      const parts = [
+        `${urls.length} pages`,
+        count("sold_out") && `${count("sold_out")} now sold out`,
+        count("back_in_stock") && `${count("back_in_stock")} back in stock`,
+        count("gone") && `${count("gone")} removed`,
+        count("price_change") && `${count("price_change")} price change(s) to review`,
+        unreadable && `${unreadable} unreadable`,
+      ].filter(Boolean);
+      notify(
+        "Morning stock check ✓",
+        parts.join(" · "),
+        count("price_change") ? { url: `${SITE}/admin/price-changes` } : count("sold_out") || count("gone") ? { failed: true } : {},
+      );
+    }
+  } finally {
+    clearStatus();
+    if (full) {
+      saveSummary({
+        jobId: "stock",
+        instagramUrl: "",
+        celebrity: null,
+        outcome: "stock",
+        startedAt: new Date(started).toISOString(),
+        ms: Date.now() - started,
+        cost: tally.cost,
+        turns: tally.turns,
+        steps: tally.steps,
+        search: tally.search,
+        fetch: tally.fetch,
+        shop: tally.shop,
+      });
+      stopRecording();
+      dashboardJob(null);
+      dashboardToday(todayStats());
+    }
+  }
+}
+
 async function tryOne() {
   const [instagramUrl, buyUrl, photoFile] = process.argv.slice(process.argv.indexOf("--try") + 1);
   if (!instagramUrl || !buyUrl) throw new Error("Usage: npm run looks:runner -- --try <instagram link> <buying link> [photo file]");
@@ -437,6 +670,13 @@ async function refreshQueue() {
 
 async function main() {
   if (process.argv.includes("--try")) return tryOne();
+  if (STOCK) {
+    if (!FORCE && readMark().date === localDay()) return log(`The stock check already ran today. ${dim("(--force runs it again)")}`);
+    return stockCheck().catch((error) => {
+      notify("Morning stock check failed", clip(error instanceof Error ? error.message : String(error), 180), { failed: true });
+      throw error;
+    });
+  }
   if (DASHBOARD && startDashboard(SITE)) {
     void refreshQueue();
     setInterval(() => void refreshQueue(), QUEUE_EVERY_MS).unref();
@@ -451,6 +691,14 @@ async function main() {
     const response = await site("/api/runner/looks/claim");
     if (response.status === 204) {
       if (ONCE) return log("Nothing waiting.");
+      // From 08:00, once a day, between jobs (the scheduled run may have done it already).
+      if (stockDue()) {
+        await stockCheck().catch((error) => {
+          log(`  ${red("✗")} Stock check: ${error instanceof Error ? error.message : error}`);
+          notify("Morning stock check failed", clip(error instanceof Error ? error.message : String(error), 180), { failed: true });
+        });
+        continue;
+      }
       setStatus(`Waiting for jobs ${dim(`· ${done} done this session · today ${todayLine(todayStats())}`)}`);
       await new Promise((resolve) => setTimeout(resolve, IDLE_MS));
       continue;
