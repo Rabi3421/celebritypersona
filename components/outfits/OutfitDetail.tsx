@@ -642,106 +642,112 @@ export function OutfitDetail({
         </div>
 
         {outfit.notes?.length ? (
-          <section className={styles.notes}>
+          <section className={asidePhoto ? styles.notes : `${styles.notes} ${styles.notesNoPhoto}`}>
             <h2>About this look</h2>
+            <dl className={styles.lookSheet}>
+              {labels.length ? (
+                <div>
+                  <dt>{labels.length === 1 ? "The label" : "The labels"}</dt>
+                  {labels.map((brand) => (
+                    <dd key={brand.name}>
+                      <Link href={`/brands/${nameSlug(brand.name)}`}>{brand.name}</Link>
+                    </dd>
+                  ))}
+                </div>
+              ) : null}
+              {swapLabels.length ? (
+                <div>
+                  <dt>The swaps from</dt>
+                  {swapLabels.map((name) => (
+                    <dd key={name}>
+                      <Link href={`/brands/${nameSlug(name)}`}>{name}</Link>
+                    </dd>
+                  ))}
+                </div>
+              ) : null}
+              {garments.length ? (
+                <div>
+                  <dt>{garments.length === 1 ? "The piece" : "The pieces"}</dt>
+                  <dd>{garments.map(titleCase).join(" · ")}</dd>
+                </div>
+              ) : null}
+              {palette.length ? (
+                <div>
+                  <dt>Palette</dt>
+                  <dd className={styles.swatches}>
+                    {palette.map((colour, index) => (
+                      <span key={colour}>
+                        {/* A separator the eye does not need but a text
+                            reader does: without it the row read "BlackRose". */}
+                        {index > 0 ? <span className={styles.srOnly}>, </span> : null}
+                        <i style={{ background: PIECE_COLOURS[colour] }} />
+                        {titleCase(colour)}
+                      </span>
+                    ))}
+                  </dd>
+                </div>
+              ) : null}
+              {bucket ? (
+                <div>
+                  <dt>Budget</dt>
+                  <dd>
+                    <Link href={`/budget/${budgetSlug(bucket)}`}>Looks {budgetLabel(bucket).toLowerCase()}</Link>
+                  </dd>
+                </div>
+              ) : null}
+              <div>
+                <dt>{occasions.length === 1 ? "Occasion" : "Occasions"}</dt>
+                {occasions.map((name) => (
+                  <dd key={name} className={styles.pill}>
+                    <Link href={`/occasions/${nameSlug(name)}`}>{name}</Link>
+                  </dd>
+                ))}
+              </div>
+            </dl>
             <div className={styles.prose}>
               {outfit.notes.map((paragraph) => (
                 <p key={paragraph}>{paragraph}</p>
               ))}
             </div>
-            <div className={styles.notesRail}>
-              <dl className={styles.lookSheet}>
-                {labels.length ? (
-                  <div>
-                    <dt>{labels.length === 1 ? "The label" : "The labels"}</dt>
-                    {labels.map((brand) => (
-                      <dd key={brand.name}>
-                        <Link href={`/brands/${nameSlug(brand.name)}`}>{brand.name}</Link>
-                      </dd>
-                    ))}
-                  </div>
+            {/* The look sheet leads, the write-up follows, and the held-back
+                photo sits beside both. */}
+            {asidePhoto ? (
+              <figure className={styles.asideShot}>
+                <Image
+                  src={asidePhoto.url}
+                  alt={outfitAlt(outfit, allPhotos.length - 1)}
+                  fill
+                  sizes="(max-width: 1023px) 100vw, 380px"
+                />
+                {asidePhoto.credit?.trim() ? (
+                  <figcaption>{asidePhoto.credit}</figcaption>
                 ) : null}
-                {swapLabels.length ? (
-                  <div>
-                    <dt>The swaps from</dt>
-                    {swapLabels.map((name) => (
-                      <dd key={name}>
-                        <Link href={`/brands/${nameSlug(name)}`}>{name}</Link>
-                      </dd>
-                    ))}
-                  </div>
-                ) : null}
-                {garments.length ? (
-                  <div>
-                    <dt>{garments.length === 1 ? "The piece" : "The pieces"}</dt>
-                    <dd>{garments.map(titleCase).join(" · ")}</dd>
-                  </div>
-                ) : null}
-                {palette.length ? (
-                  <div>
-                    <dt>Palette</dt>
-                    <dd className={styles.swatches}>
-                      {palette.map((colour, index) => (
-                        <span key={colour}>
-                          {/* A separator the eye does not need but a text
-                              reader does: without it the row read "BlackRose". */}
-                          {index > 0 ? <span className={styles.srOnly}>, </span> : null}
-                          <i style={{ background: PIECE_COLOURS[colour] }} />
-                          {titleCase(colour)}
-                        </span>
-                      ))}
-                    </dd>
-                  </div>
-                ) : null}
-                {bucket ? (
-                  <div>
-                    <dt>Budget</dt>
-                    <dd>
-                      <Link href={`/budget/${budgetSlug(bucket)}`}>Looks {budgetLabel(bucket).toLowerCase()}</Link>
-                    </dd>
-                  </div>
-                ) : null}
-                <div>
-                  <dt>{occasions.length === 1 ? "Occasion" : "Occasions"}</dt>
-                  {occasions.map((name) => (
-                    <dd key={name}>
-                      <Link href={`/occasions/${nameSlug(name)}`}>{name} looks</Link>
-                    </dd>
-                  ))}
-                </div>
-              </dl>
-              {asidePhoto ? (
-                <figure className={styles.asideShot}>
-                  <Image
-                    src={asidePhoto.url}
-                    alt={outfitAlt(outfit, allPhotos.length - 1)}
-                    fill
-                    sizes="(max-width: 1023px) 100vw, 340px"
-                  />
-                  {asidePhoto.credit?.trim() ? (
-                    <figcaption>{asidePhoto.credit}</figcaption>
-                  ) : null}
-                </figure>
-              ) : null}
-            </div>
+              </figure>
+            ) : null}
           </section>
         ) : null}
 
         {outfit.faqs?.length ? (
           <section className={styles.faqs}>
-            <h2>Questions</h2>
-            {/* Shown, not marked up: Google keeps FAQ rich results for
-                government and health sites, and the answers are for readers. */}
-            <dl>
-              {outfit.faqs.map((faq) => (
-                <div key={faq.question}>
-                  <dt>
+            <div className={styles.faqsHead}>
+              <p>Good to know</p>
+              <h2>Questions</h2>
+            </div>
+            {/* Native <details> sharing one name: opening a question closes
+                the one before, the answers stay in the page for readers and
+                search engines, and no script is needed. Shown, not marked up:
+                Google keeps FAQ rich results for government and health sites. */}
+            <div className={styles.faqList}>
+              {outfit.faqs.map((faq, index) => (
+                <details key={faq.question} name="outfit-faq" className={styles.faq} open={index === 0}>
+                  <summary>
                     <h3>{faq.question}</h3>
-                  </dt>
-                  <dd>{faq.answer}</dd>
-                </div>
+                    <span className={styles.faqIcon} aria-hidden="true" />
+                  </summary>
+                  <p>{faq.answer}</p>
+                </details>
               ))}
-            </dl>
+            </div>
           </section>
         ) : null}
 
