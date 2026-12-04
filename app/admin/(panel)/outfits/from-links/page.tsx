@@ -1,5 +1,6 @@
 import { AutoRefresh } from "@/components/admin/AutoRefresh";
 import { LinkedText } from "@/components/admin/LinkedText";
+import { LiveTerminal } from "@/components/admin/LiveTerminal";
 import { ConfirmButton } from "@/components/admin/ConfirmButton";
 import { LookFromLinksForm } from "@/components/admin/LookFromLinksForm";
 import { PendingButton, PendingLink } from "@/components/admin/PendingButton";
@@ -14,7 +15,9 @@ import { cancelLookJobAction, removeLookJobAction, retryLookJobAction } from "./
 /**
  * New look from links, as three steps:
  *   1. Add the look (the form).
- *   2. Claude researches it on the editor's computer (npm run looks:runner).
+ *   2. Claude researches it on the editor's computer: the runner runs there as
+ *      a background service (npm run looks:service) and mirrors its terminal
+ *      here, live, while it works.
  *   3. Review & publish: the draft's review page, where the checks are ticked
  *      off and Publish unlocks.
  * Every look on the page says which step it is at, in words, with one button.
@@ -23,7 +26,7 @@ import { cancelLookJobAction, removeLookJobAction, retryLookJobAction } from "./
 /** Always the queue as it stands; a cached list would hide the runner's progress. */
 export const dynamic = "force-dynamic";
 
-/** The runner asks for work about once a minute; silent longer than this means it is off. */
+/** The runner asks for work every 15 seconds; silent longer than this means it is off. */
 const RUNNER_SILENT_MS = 3 * 60_000;
 
 const when = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
@@ -150,13 +153,11 @@ function ProgressCard({ job, outfit, runnerOn }: { job: LookJob; outfit?: Outfit
         {running ? (
           <>
             <p className={`${local.state} ${local.stateLive}`}>Claude is researching · started {clock.format(new Date(job.startedAt ?? job.updatedAt))} · usually 5–10 minutes</p>
-            <div className={local.live} aria-hidden="true">
-              <span />
-            </div>
+            <LiveTerminal jobId={job.id} initial={job.progress ?? null} startedAt={job.startedAt ?? job.updatedAt} />
           </>
         ) : (
           <p className={`${local.state} ${local.stateWait}`}>
-            {runnerOn ? "Waiting to start · it starts within a minute" : "Waiting to start · the research computer is off (see above)"}
+            {runnerOn ? "Waiting to start · it starts within a few seconds" : "Waiting to start · the research computer is off (see above)"}
           </p>
         )}
         {job.revise ? (
@@ -257,7 +258,7 @@ export default async function LookFromLinksPage({ searchParams }: { searchParams
   const step = review.length ? 3 : inProgress.length ? 2 : 1;
   const steps = [
     { n: 1, title: "Add the look", text: "Fill in the form below and press Start research." },
-    { n: 2, title: "Claude researches it", text: "About 5–10 minutes, on your computer (npm run looks:runner)." },
+    { n: 2, title: "Claude researches it", text: "About 5–10 minutes, on your Mac. Every step shows here live." },
     { n: 3, title: "Review & publish", text: "Check the draft, add the real photo, press Publish." },
   ];
 
@@ -281,8 +282,9 @@ export default async function LookFromLinksPage({ searchParams }: { searchParams
         <div className={local.banner} role="status">
           <span aria-hidden="true">⏸</span>
           <span>
-            <strong>Research hasn&apos;t started: the research computer is off.</strong> On the computer where Claude Code is signed in, open
-            the project folder and run <code>npm run looks:runner</code>. Waiting looks start within a minute.
+            <strong>Research hasn&apos;t started: the research computer is off.</strong> The runner starts by itself when your Mac is on and
+            you are logged in. If the Mac is on, run <code>npm run looks:service</code> once in the project folder to switch it back on.
+            Waiting looks start within a few seconds.
             {lastSeen ? ` Last seen ${when.format(lastSeen)}.` : ""}
           </span>
         </div>

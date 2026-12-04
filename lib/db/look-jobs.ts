@@ -3,7 +3,7 @@ import { deleteObject, ref } from "firebase/storage";
 import { uploaderStorage } from "@/lib/firebase";
 import { getDb } from "@/lib/mongodb";
 import { storageDeleteAllowed } from "@/lib/db-guard";
-import { canCancel, INBOX_PHOTO, STALE_RUNNING_MS, type LookJob, type NewLookJob } from "@/lib/look-jobs";
+import { canCancel, INBOX_PHOTO, PROGRESS_LINES, STALE_RUNNING_MS, type LookJob, type LookJobProgress, type NewLookJob } from "@/lib/look-jobs";
 
 /**
  * The queue behind "New look from links". One document per job in
@@ -118,7 +118,7 @@ export async function claimLookJob(now = new Date()): Promise<LookJob | null> {
   const stale = new Date(now.getTime() - STALE_RUNNING_MS).toISOString();
   return (await jobs()).findOneAndUpdate(
     { $or: [{ status: "queued" }, { status: "running", startedAt: { $lt: stale } }] },
-    { $set: { status: "running", startedAt: at, updatedAt: at }, $unset: { error: "" } },
+    { $set: { status: "running", startedAt: at, updatedAt: at }, $unset: { error: "", progress: "" } },
     { sort: { createdAt: 1 }, returnDocument: "after", projection: { _id: 0 } },
   );
 }
@@ -126,6 +126,27 @@ export async function claimLookJob(now = new Date()): Promise<LookJob | null> {
 /** The job, if it is still running — the editor may have cancelled it meanwhile. */
 export async function runningLookJob(id: string): Promise<LookJob | null> {
   return (await jobs()).findOne({ id, status: "running" }, { projection: { _id: 0 } });
+}
+
+/**
+ * Adds the runner's latest terminal lines to a running job, keeping the last
+ * PROGRESS_LINES. False when the job is not running any more (cancelled).
+ */
+export async function appendLookJobProgress(id: string, lines: LookJobProgress["lines"], status?: string): Promise<boolean> {
+  const now = new Date().toISOString();
+  const result = await (await jobs()).updateOne(
+    { id, status: "running" },
+    {
+      $push: { "progress.lines": { $each: lines, $slice: -PROGRESS_LINES } },
+      $set: { "progress.updatedAt": now, ...(status !== undefined ? { "progress.status": status } : {}) },
+    },
+  );
+  return result.matchedCount === 1;
+}
+
+/** A job's live terminal, for the admin panel to poll. */
+export async function lookJobProgress(id: string): Promise<Pick<LookJob, "status" | "progress" | "outfitId"> | null> {
+  return (await jobs()).findOne({ id }, { projection: { _id: 0, status: 1, progress: 1, outfitId: 1 } });
 }
 
 export async function failLookJob(id: string, error: string) {

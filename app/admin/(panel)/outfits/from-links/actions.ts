@@ -4,7 +4,7 @@ import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/auth/admin";
-import { cancelLookJob, createLookJob, forgetLookJob, getLookJob, removeLookJob } from "@/lib/db/look-jobs";
+import { cancelLookJob, createLookJob, forgetLookJob, getLookJob, lookJobProgress, removeLookJob } from "@/lib/db/look-jobs";
 import { text } from "@/lib/form-data";
 import { newLookJobId, newLookJobSchema } from "@/lib/look-jobs";
 import { fieldErrors, type FieldErrors } from "@/lib/validation";
@@ -88,4 +88,11 @@ export async function removeLookJobAction(form: FormData) {
   await removeLookJob(text(form, "id"));
   revalidatePath(PAGE);
   redirect(PAGE);
+}
+
+/** The runner's live terminal for one job; polled by the queue page while the job runs. */
+export async function lookJobProgressAction(id: string) {
+  await requireAdmin();
+  const job = await lookJobProgress(id);
+  return job ? { status: job.status, progress: job.progress ?? null } : null;
 }

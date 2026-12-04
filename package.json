@@ -31,7 +31,9 @@
     "looks:runner": "tsx scripts/looks-runner.ts",
     "looks:dashboard": "tsx scripts/looks-runner.ts --dashboard",
     "looks:stock": "tsx scripts/looks-runner.ts --stock",
-    "looks:stock:schedule": "tsx scripts/stock-schedule.ts"
+    "looks:stock:schedule": "tsx scripts/stock-schedule.ts",
+    "looks:service": "tsx scripts/looks-service.ts",
+    "looks:logs": "tail -n 80 -f ~/.celebritypersona-monitor/looks-runner.log"
   },
   "dependencies": {
     "@next/third-parties": "^16.3.4",

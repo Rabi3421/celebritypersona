@@ -65,6 +65,7 @@ function draw() {
 export function setStatus(text: string, restart = false) {
   if (status === null || restart) statusSince = Date.now();
   status = text;
+  listener?.status(plain(text));
   if (TTY && !ticker && !dashboard) ticker = setInterval(draw, 90);
   draw();
 }
@@ -81,6 +82,7 @@ export function clearStatus() {
 
 /** A timestamped log line, printed above the spinner (and saved to the job's run folder, if any). */
 export function log(message: string) {
+  listener?.line(plain(message));
   if (dashboard) dashboard.feed(`${dim(stamp())}  ${message}`);
   else {
     clearLine();
@@ -97,6 +99,16 @@ export const RUNS_DIR = join(process.cwd(), "runs");
 let recording: string | undefined;
 
 const plain = (text: string) => text.replace(/\x1b\[[0-9;]*m/g, "");
+
+/**
+ * Something that wants every line the terminal shows, without colours: the
+ * runner uses it to mirror a job's steps to the admin panel while it runs.
+ */
+type OutputListener = { line: (text: string) => void; status: (text: string) => void };
+let listener: OutputListener | null = null;
+export function onOutput(next: OutputListener | null) {
+  listener = next;
+}
 
 /** Starts saving everything about one job to runs/<date>_<time>_<job>/; returns the folder. */
 export function startRecording(jobId: string): string {
@@ -245,6 +257,7 @@ export class Tally {
 
 /** Prints lines as one block (no timestamps), above the spinner, and saves them to the run. */
 export function block(lines: string[]) {
+  for (const line of lines) listener?.line(plain(line));
   if (dashboard) for (const line of lines) dashboard.feed(line);
   else {
     clearLine();

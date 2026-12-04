@@ -43,6 +43,8 @@ export type LookJob = {
   error?: string;
   /** The draft outfit the runner created. */
   outfitId?: number;
+  /** What the runner is doing, mirrored from its terminal while it runs; see `LookJobProgress`. */
+  progress?: LookJobProgress;
   /**
    * Set while the editor has sent the draft back for another round of
    * research ("Research again"). The same job goes back to queued, and the
@@ -64,6 +66,20 @@ export type LookJob = {
     cleared?: { check: string; by: string; at: string }[];
   };
 };
+
+/**
+ * The runner's terminal, mirrored to the admin panel: the latest lines it
+ * printed for this job and its live status ("step 12 · search …"). Reset each
+ * time the job starts.
+ */
+export type LookJobProgress = {
+  lines: { at: string; text: string }[];
+  status?: string;
+  updatedAt: string;
+};
+
+/** How many lines of a job's terminal the site keeps. */
+export const PROGRESS_LINES = 120;
 
 /** One round of "Research again": what the editor asked Claude to look into. */
 export type LookRevision = {

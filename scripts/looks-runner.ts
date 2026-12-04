@@ -1,7 +1,7 @@
 /**
  * The research runner for "New look from links".
  *
- *     npm run looks:runner            keep running: check for jobs every minute
+ *     npm run looks:runner            keep running: check for jobs every 15 seconds
  *     npm run looks:runner -- --once  research at most one job, then stop
  *     npm run looks:runner -- --try <instagram link> <buying link> [photo file]
  *                                     research one look and save the result to a
@@ -57,6 +57,7 @@ import {
   italic,
   log,
   notify,
+  onOutput,
   record,
   red,
   researchCard,
@@ -89,7 +90,10 @@ const STOCK_HOUR = 8;
 const STOCK_MARK = join(homedir(), ".celebritypersona-monitor", "stock-check.json");
 /** Pages the code could not read that Claude may read, per day. */
 const CLAUDE_STOCK_PER_DAY = 10;
-const IDLE_MS = 60_000;
+/** How often an idle runner asks for work: a look added in the admin panel starts within this. */
+const IDLE_MS = 15_000;
+/** How often a running job's terminal lines are sent to the admin panel. */
+const MIRROR_EVERY_MS = 3_000;
 /** One look's research; past this the run is stopped and the job marked failed. */
 const CLAUDE_TIMEOUT_MS = 25 * 60_000;
 const PROMPT = join(process.cwd(), "docs", "look-research", "prompt.md");
@@ -259,6 +263,58 @@ function claude(cwd: string, prompt: string, tally: Tally, label: string, resume
     });
     child.stdin.end(prompt);
   });
+}
+
+/**
+ * Sends everything the terminal prints for a job to the site every few
+ * seconds, so the admin panel shows the same steps live. Never throws: the
+ * research does not depend on it. Stops by itself once the site says the job
+ * is not running (cancelled, finished) or does not know the route yet.
+ * Returns a function that sends the last lines and stops.
+ */
+function mirrorToSite(jobId: string): () => Promise<void> {
+  let lines: { at: string; text: string }[] = [];
+  let status: string | undefined;
+  let dirty = false;
+  let gone = false;
+  let chain = Promise.resolve();
+  const flush = () => {
+    if (!dirty || gone) return chain;
+    const body = JSON.stringify({ lines, status });
+    lines = [];
+    dirty = false;
+    chain = chain.then(async () => {
+      try {
+        const response = await fetch(`${SITE}/api/runner/looks/${jobId}/progress`, {
+          method: "POST",
+          headers: { authorization: `Bearer ${TOKEN}`, "content-type": "application/json" },
+          body,
+        });
+        if (response.status === 404 || response.status === 409) gone = true;
+      } catch {
+        // Offline for a moment: these lines are skipped, the next ones still go.
+      }
+    });
+    return chain;
+  };
+  onOutput({
+    line: (text) => {
+      const line = text.trimEnd();
+      if (!line.trim()) return;
+      lines.push({ at: new Date().toISOString(), text: line });
+      dirty = true;
+    },
+    status: (text) => {
+      status = text;
+      dirty = true;
+    },
+  });
+  const timer = setInterval(() => void flush(), MIRROR_EVERY_MS);
+  return async () => {
+    onOutput(null);
+    clearInterval(timer);
+    await flush();
+  };
 }
 
 /** Parses and checks a reply; returns the research or the problems. */
@@ -707,6 +763,7 @@ async function main() {
     const { job, context, revision } = (await response.json()) as { job: LookJob; context: Context; revision?: Revision };
     clearStatus();
     if (DASHBOARD) void refreshQueue();
+    const stopMirror = mirrorToSite(job.id);
     log(`${bold(revision ? "▶ Researching again" : "▶ Researching")} ${cyan(job.instagramUrl)} ${dim(`(job ${job.id})`)}`);
     try {
       await research(job, context, undefined, revision);
@@ -715,8 +772,11 @@ async function main() {
       const message = error instanceof Error ? error.message : String(error);
       log(`  ${red("✗")} ${message}`);
       notify("Look research failed", clip(message, 180), { failed: true });
+      // The last lines first, while the job still counts as running.
+      await stopMirror();
       await site(`/api/runner/looks/${job.id}`, { failed: message }).catch(() => {});
     } finally {
+      await stopMirror();
       stopRecording();
     }
     if (ONCE) return;
