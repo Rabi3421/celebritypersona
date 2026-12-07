@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getAllOutfits, getLinkClicks, getPublishedOutfits } from "@/lib/db/content";
+import { getAllOutfits, getPublishedOutfits, getRecentLinkClicks } from "@/lib/db/content";
 import {
   byLook,
   byRetailer,
@@ -53,8 +53,9 @@ function Tally({ title, rows, empty }: { title: string; rows: ClickTally[]; empt
 }
 
 export default async function Revenue() {
-  const [clicks, published, all] = await Promise.all([
-    getLinkClicks(),
+  // The last 30 days are all this screen lists; the all-time figure is a count.
+  const [{ clicks, total }, published, all] = await Promise.all([
+    getRecentLinkClicks(30),
     getPublishedOutfits(),
     getAllOutfits(),
   ]);
@@ -92,7 +93,7 @@ export default async function Revenue() {
           <div className={styles.tile}>
             <span>Clicks · 7 days</span>
             <b>{week.length}</b>
-            <small>{month.length} in 30 days · {clicks.length} all time</small>
+            <small>{month.length} in 30 days · {total} all time</small>
           </div>
           <div className={styles.tile}>
             <span>Links needing a person</span>

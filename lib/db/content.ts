@@ -62,7 +62,36 @@ export const getAllOutfits = cache(async (): Promise<Outfit[]> => {
  * obvious name.
  */
 export const getPublishedOutfits = cache(async (): Promise<Outfit[]> => {
-  return (await getAllOutfits()).filter(isPublished);
+  // Drafts are left out by the database, so they are never sent over the wire;
+  // the rest of the rule (a swap or a confirmed price) needs the items, so it
+  // is still applied here, and `isPublished` stays the one definition.
+  const db = await getDb();
+  const live = await db.collection<Outfit>("outfits").find({ status: { $ne: "draft" } }, NO_ID).sort({ id: 1 }).toArray();
+  return live.filter(isPublished);
+});
+
+/**
+ * The one look that holds a piece, drafts included — for the /go redirect,
+ * which used to read every look in full to follow one link. Uses the
+ * `items.id` index (scripts/db-indexes.mjs).
+ */
+export async function getOutfitByPieceId(pieceId: string): Promise<Outfit | null> {
+  const db = await getDb();
+  return db.collection<Outfit>("outfits").findOne({ "items.id": pieceId }, NO_ID);
+}
+
+/**
+ * The admin sidebar's counts that need no document: counted by the database
+ * instead of loading every subscriber, report and request to take a length.
+ */
+export const getAdminCounts = cache(async () => {
+  const db = await getDb();
+  const [reports, requests, subscribers] = await Promise.all([
+    db.collection("priceReports").countDocuments({}),
+    db.collection("celebrityRequests").countDocuments({}),
+    db.collection("subscribers").countDocuments({ status: "Active" }),
+  ]);
+  return { reports, requests, subscribers };
 });
 
 export const getOutfitBySlug = cache(async (slug: string) => {
@@ -358,6 +387,23 @@ export const getLinkClicks = cache(async (): Promise<LinkClick[]> => {
     .find({}, NO_ID)
     .sort({ at: -1 })
     .toArray();
+});
+
+/**
+ * Clicks from the last `days` days, newest first, plus the all-time total —
+ * what the revenue screen shows, without loading every click ever recorded.
+ * `at` is an ISO string, so the range compares as text; it uses the `at`
+ * index (scripts/db-indexes.mjs).
+ */
+export const getRecentLinkClicks = cache(async (days: number): Promise<{ clicks: LinkClick[]; total: number }> => {
+  const db = await getDb();
+  const collection = db.collection<LinkClick>("linkClicks");
+  const since = new Date(Date.now() - days * 86_400_000).toISOString();
+  const [clicks, total] = await Promise.all([
+    collection.find({ at: { $gte: since } }, NO_ID).sort({ at: -1 }).toArray(),
+    collection.estimatedDocumentCount(),
+  ]);
+  return { clicks, total };
 });
 
 export const getPriceReports = cache(async (): Promise<PriceReport[]> => {

@@ -20,6 +20,12 @@ export async function getPublishedOutfits() {
   return (await getAllOutfits()).filter(isPublished);
 }
 
+/** /go's lookup: the look holding a piece, drafts included, as the real indexed findOne returns it. */
+export async function getOutfitByPieceId(pieceId) {
+  archive.reads += 1;
+  return structuredClone(archive.outfits.find((o) => (o.items ?? []).some((item) => item.id === pieceId)) ?? null);
+}
+
 export async function movedOutfitSlug(slug) {
   return archive.redirects[slug] ?? null;
 }

@@ -7,14 +7,7 @@ import { requireAdmin } from "@/lib/auth/admin";
 import { idleSeconds } from "@/lib/auth/token";
 import { AdminSession } from "@/components/admin/session/AdminSession";
 import { SIDEBAR_COOKIE, sidebarMode } from "@/lib/admin-nav";
-import {
-  getCelebrityRequests,
-  getCelebrityViews,
-  getOccasionViews,
-  getAllOutfits,
-  getPriceReports,
-  getSubscribers,
-} from "@/lib/db/content";
+import { getAdminCounts, getAllOutfits, getCelebrityViews, getOccasionViews } from "@/lib/db/content";
 import styles from "@/app/admin/panel.module.css";
 
 /**
@@ -29,14 +22,15 @@ export default async function PanelLayout({ children }: { children: ReactNode })
   const session = await requireAdmin();
   // The views, not the raw documents, so a sidebar count and the list it opens
   // never disagree: both include names the outfits mention with no record yet.
-  const [outfits, celebrities, occasions, priceReports, requests, subscribers, store] =
+  // Reports, requests and active subscribers are counted by the database: this
+  // layout renders on every admin page, and loading each collection in full
+  // just to take its length would grow with the subscriber list.
+  const [outfits, celebrities, occasions, counts, store] =
     await Promise.all([
       getAllOutfits(),
       getCelebrityViews(),
       getOccasionViews(),
-      getPriceReports(),
-      getCelebrityRequests(),
-      getSubscribers(),
+      getAdminCounts(),
       cookies(),
     ]);
 
@@ -53,9 +47,9 @@ export default async function PanelLayout({ children }: { children: ReactNode })
             outfits: outfits.length,
             celebrities: celebrities.length,
             occasions: occasions.length,
-            reports: priceReports.length,
-            requests: requests.length,
-            subscribers: subscribers.filter((row) => row.status === "Active").length,
+            reports: counts.reports,
+            requests: counts.requests,
+            subscribers: counts.subscribers,
           }}
         />
       }

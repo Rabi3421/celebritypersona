@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { clickEnvironment } from "@/lib/click-environment";
-import { getAllOutfits } from "@/lib/db/content";
+import { getOutfitByPieceId } from "@/lib/db/content";
 import { recordLinkClick } from "@/lib/db/mutations";
 import { isStaffRequest } from "@/lib/staff";
 import { outfitSlug } from "@/lib/slugs";
@@ -45,8 +45,9 @@ export async function GET(request: Request, { params }: Params) {
 
   const side: PieceSide = url.searchParams.get("side") === "original" ? "original" : "swap";
 
-  const outfits = await getAllOutfits();
-  const outfit = outfits.find((candidate) => candidate.items.some((item) => item.id === pieceId));
+  // One indexed lookup for the look that holds this piece; this route used to
+  // read every look in full on every click.
+  const outfit = await getOutfitByPieceId(pieceId);
   const piece = outfit?.items.find((item) => item.id === pieceId);
 
   if (!outfit || !piece) {
