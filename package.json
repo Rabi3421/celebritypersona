@@ -43,6 +43,7 @@
     "@vercel/blob": "2.8.2",
     "@vercel/functions": "3.12.1",
     "bcryptjs": "^3.0.3",
+    "botid": "1.5.14",
     "firebase": "^12.18.0",
     "jose": "^6.2.10",
     "mongodb": "^7.6.0",

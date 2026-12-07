@@ -1,6 +1,7 @@
 "use server";
 
 import { headers } from "next/headers";
+import { checkBotId } from "botid/server";
 import { checkRateLimit, clientKey, recordFailure } from "@/lib/auth/rate-limit";
 import { recordCelebrityRequest, recordSubscriber } from "@/lib/db/mutations";
 import { text } from "@/lib/form-data";
@@ -81,6 +82,20 @@ export async function subscribe(
 ): Promise<AudienceState> {
   const throttled = await throttle("subscribe");
   if (throttled) return { errors: { form: throttled } };
+
+  /**
+   * Vercel BotID (registered for POST "/" in instrumentation-client.ts). The
+   * honeypot below catches simple scripts; this catches browsers driven by
+   * one, like the Tor-routed sign-up from a throwaway domain on 6 Dec 2026.
+   * A refusal is said plainly rather than faked as a success: if a real
+   * reader is ever misjudged, they see why and can try again. Logged without
+   * the address, so blocks show in the function logs.
+   */
+  const verdict = await checkBotId();
+  if (verdict.isBot) {
+    console.warn(JSON.stringify({ botid: "blocked", action: "subscribe" }));
+    return { errors: { form: "We couldn't confirm this is a real browser. Reload the page and try again." } };
+  }
 
   const raw = text(form, "email");
   const parsed = subscriberSchema.safeParse({
