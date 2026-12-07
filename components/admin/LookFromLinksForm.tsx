@@ -9,9 +9,13 @@ import styles from "@/app/admin/panel.module.css";
 import local from "@/components/admin/look-jobs.module.css";
 
 /**
- * The same fields as the editor's Google Sheet, in the same order. Research,
- * keywords, the write-up and swaps are the runner's job; the real photo is
- * added in the draft.
+ * The same fields as the editor's Google Sheet. Research, keywords, the
+ * write-up and swaps are the runner's job; the real photo is added in the draft.
+ *
+ * Laid out in pairs across the full width: who (name, profile), where it was
+ * worn and who made it (post, label), then the links to research (originals,
+ * alternates). The two link lists start as one line and grow a line for every
+ * link added, so the form stays compact for the usual single link.
  */
 export function LookFromLinksForm() {
   const [state, action] = useActionState<LookJobFormState, FormData>(queueLookJob, {});
@@ -22,7 +26,7 @@ export function LookFromLinksForm() {
       <FormError message={errors?.form} />
       <ErrorSummary errors={errors} />
       <form action={action} id="entity-form">
-        <div className={styles.formGrid}>
+        <div className={`${styles.formGrid} ${local.formFull}`}>
           <TextField
             name="celebrity"
             label="Celebrity"
@@ -41,6 +45,15 @@ export function LookFromLinksForm() {
             placeholder="https://www.instagram.com/…"
           />
           <TextField
+            name="instagramUrl"
+            label="Instagram post"
+            hint="The post or reel the celebrity wore it in, e.g. https://www.instagram.com/p/…"
+            defaultValue={state.values?.instagramUrl}
+            errors={errors}
+            placeholder="https://www.instagram.com/p/…"
+            required
+          />
+          <TextField
             name="labelUrl"
             label="Label's website (optional)"
             hint="The brand that made the outfit, e.g. https://www.missmosa.in/"
@@ -55,18 +68,8 @@ export function LookFromLinksForm() {
             defaultValue={state.values?.buyUrls}
             errors={errors}
             placeholder="https://…"
-            rows={2}
-            wide
-            required
-          />
-          <TextField
-            name="instagramUrl"
-            label="Instagram post"
-            hint="The post or reel the celebrity wore it in, e.g. https://www.instagram.com/p/…"
-            defaultValue={state.values?.instagramUrl}
-            errors={errors}
-            placeholder="https://www.instagram.com/p/…"
-            wide
+            wide={false}
+            autoGrow
             required
           />
           <TextAreaField
@@ -76,11 +79,11 @@ export function LookFromLinksForm() {
             defaultValue={state.values?.alternateUrls}
             errors={errors}
             placeholder="https://…"
-            rows={2}
-            wide
+            wide={false}
+            autoGrow
           />
         </div>
-        <div className={styles.formBar}>
+        <div className={`${styles.formBar} ${local.formFull}`}>
           <PendingButton className={styles.saveButton} pendingLabel="Starting research…">
             Start research
           </PendingButton>

@@ -63,16 +63,44 @@ export function NumberField(p: Base) {
   return <TextField {...p} type="number" />;
 }
 
-export function TextAreaField(p: Base & { rows?: number }) {
+/**
+ * Sizes a textarea to exactly what it holds: one line when empty, a line more
+ * for every link added. Measured rather than left to CSS `field-sizing`,
+ * which not every browser the panel is opened in supports yet.
+ */
+function fitToContent(box: HTMLTextAreaElement | null) {
+  if (!box) return;
+  box.style.height = "auto";
+  const style = getComputedStyle(box);
+  const edges =
+    style.boxSizing === "border-box"
+      ? parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth)
+      : -(parseFloat(style.paddingTop) + parseFloat(style.paddingBottom));
+  box.style.height = `${box.scrollHeight + edges}px`;
+}
+
+export function TextAreaField({
+  autoGrow,
+  ...p
+}: Base & {
+  rows?: number;
+  /** Starts as a single line, like a text input, and grows with each line typed. */
+  autoGrow?: boolean;
+}) {
   return (
     <Wrapper {...p} wide={p.wide ?? true}>
       <textarea
         id={p.name}
         name={p.name}
-        rows={p.rows}
+        rows={autoGrow ? 1 : p.rows}
         defaultValue={p.defaultValue}
         placeholder={p.placeholder}
         aria-invalid={p.errors?.[p.name] ? true : undefined}
+        className={autoGrow ? styles.autoGrow : undefined}
+        // The ref sizes a value carried back after a failed submit; onInput
+        // keeps up with typing and pasting.
+        ref={autoGrow ? fitToContent : undefined}
+        onInput={autoGrow ? (event) => fitToContent(event.currentTarget) : undefined}
       />
     </Wrapper>
   );
