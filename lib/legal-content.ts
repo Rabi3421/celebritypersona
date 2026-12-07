@@ -67,7 +67,7 @@ const weMeans = individual
  * PostHog) after the shared policyUpdated date, so they carry their own. Set it
  * to the day these changes go live.
  */
-const analyticsPolicyUpdated = "24 November 2026";
+const analyticsPolicyUpdated = "7 December 2026";
 
 /** The identity rows every document that has to publish them shares. */
 const addressLabel = individual ? "Address for legal notices" : "Registered address";
@@ -132,6 +132,7 @@ export const legalDocs: LegalDoc[] = [
               "If you sign up for updates: the email address you give us, and a record of your consent — when you signed up and confirmed, which signup form you used, the wording shown next to its button, and the IP address the request came from. We also note when we last emailed you and, if you leave, when and how. The signup form asks for nothing else, and there is no WhatsApp, SMS or phone list.",
               "If you save a look: the saved list itself, which is stored in your own browser and is not sent to us.",
               "Whenever you visit (server logs): like every website, our hosting provider receives your IP address, your browser's description of itself and the addresses you request, and keeps them in its server logs. This happens whether or not you accept analytics.",
+              "Whenever you visit (visit count): so that we know how many people read the site, we count page views with Vercel Web Analytics whether or not you accept analytics. It records the page address (without anything after a ? or #), the page that referred you, your country, and your device, browser and operating system type. It sets no cookies and stores nothing in your browser. To tell visitors apart for one day, Vercel derives a hash from your request that is discarded after 24 hours, so a return visit on another day is not linked to this one. We do not count the editorial panel or the browsers of the people who run the site.",
               "Only if you accept analytics: the pages you open, the page that referred you, your browser, device type and screen size, and a short list of things you do here — opening a look or a celebrity page, searching (we record how many characters you typed and how many results came back, not the words; the search results page has your words in its address, and we remove them from the address before it is sent to analytics), saving or sharing a look, reporting a price, signing up for updates (that it happened, not your address), and clicking through to a shop. We also record how fast each page loaded and responded on your device (three speed measurements, as numbers only), so we can find and fix slow pages.",
               "This analytics data is linked to a random identifier stored in your browser, not to your name or email address. That makes it pseudonymous rather than anonymous: it lets us tell that the same browser came back, not who you are. We do not combine it with your email address, and we do not use it to build advertising profiles.",
               "If something on the site breaks (error reports): if you have accepted analytics, your browser reports the page address, your browser and operating system, and the error with the place in our code where it happened. Before a report leaves your browser, our code removes the private details we know can appear in addresses — sign-in and unsubscribe tokens, email addresses, search words and everything after a # — and strips email addresses, passwords and tokens it recognises from the error text. Error reports are not designed to collect what you type into forms.",
@@ -218,6 +219,7 @@ export const legalDocs: LegalDoc[] = [
             type: "list",
             items: [
               "Our hosting and content delivery provider, which processes server logs.",
+              "Vercel Web Analytics (Vercel, our hosting provider), which receives the visit count described in section 2. It uses no cookies or browser storage and no identifier that lasts beyond a day.",
               "Google Analytics (Google), which receives the page views and site actions listed in section 2 with a random browser identifier. Google uses your IP address to estimate your general location and states that Google Analytics 4 does not log or store IP addresses. In our Google Analytics property, Google signals, collection of user-provided data and ad personalisation are switched off, and the property is set to redact search words and email addresses from page addresses.",
               "PostHog, which receives the same analytics events and our error reports, linked to its own random browser identifier. We use PostHog's US cloud, and our project is set to discard IP addresses.",
               "Brevo, our email sending provider, if you subscribed: it receives your email address and the emails we send you, so that it can deliver them.",
@@ -253,6 +255,7 @@ export const legalDocs: LegalDoc[] = [
             items: [
               `Subscription details: while you are subscribed. When you unsubscribe we stop emailing you straight away, and keep your address marked as unsubscribed, with the date, so that it is not emailed again by mistake. To have it deleted entirely, write to ${dataProtection.contact}.`,
               "Server logs: kept by our hosting provider for a limited period under its own log retention policy, then deleted.",
+              "Visit counts (Vercel Web Analytics): kept for our Vercel plan's reporting period. They hold no identifier that lasts beyond a day.",
               "Google Analytics: event-level and user-level data is kept for 2 months. After that only aggregated reports remain.",
               "PostHog analytics events and error reports: for the data retention period of our PostHog plan, after which PostHog deletes them. They are linked only to the random browser identifier.",
               "Saved looks: they live in your browser, so clearing your browser data removes them and we never had a copy.",

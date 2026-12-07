@@ -47,8 +47,8 @@ export function ConsentBanner() {
   return (
     <section className="consent" role="region" aria-label="Analytics choices">
       <p>
-        <b>Can we count your visit?</b> Only if you accept do we load Google Analytics and PostHog, to see
-        which looks people read and to catch errors. Change it any time in the footer.{" "}
+        <b>Can we use analytics?</b> Only if you accept do we load Google Analytics and PostHog, to see
+        which looks people read and to catch errors. Without them we keep only a cookieless visit count. Change it any time in the footer.{" "}
         <Link href="/privacy">Privacy</Link> · <Link href="/cookies">Cookies</Link>
       </p>
       {reopened && consent !== "undecided" ? (

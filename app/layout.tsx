@@ -3,6 +3,7 @@ import { Archivo, IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
 import "./globals.css";
 import { Analytics } from "@/components/site/Analytics";
 import { ConsentBanner } from "@/components/site/ConsentBanner";
+import { VisitCounter } from "@/components/site/VisitCounter";
 import { NavProgress } from "@/components/site/NavProgress";
 import { DEFAULT_OG_IMAGE, scriptJson } from "@/lib/seo";
 import { author, site, social } from "@/lib/site-config";
@@ -166,6 +167,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           dangerouslySetInnerHTML={{ __html: scriptJson(siteGraph) }}
         />
         {gaId ? <Analytics gaId={gaId} /> : null}
+        {/* Cookieless and consent-free: the count of every visitor. See
+            components/site/VisitCounter.tsx. */}
+        <VisitCounter />
       </body>
     </html>
   );
