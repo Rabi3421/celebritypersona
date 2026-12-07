@@ -1,5 +1,6 @@
 import { BlankFrame } from "@/components/site/Thumb";
 import Image from "next/image";
+import { servedAsIs } from "@/lib/stored-photo";
 import Link from "next/link";
 import { SectionHeading } from "./SectionHeading";
 import { revealClass } from "@/lib/reveal";
@@ -37,6 +38,7 @@ export async function Celebrities() {
                   alt={`${celebrity.name} in a look decoded on CelebrityPersona`}
                   fill
                   sizes="(max-width: 620px) 28vw, 15vw"
+                  unoptimized={servedAsIs(celebrity.image)}
                 />
               ) : (
                 <BlankFrame seed={celebrity.name} />

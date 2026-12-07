@@ -2,6 +2,7 @@
 
 import { BlankFrame } from "@/components/site/Thumb";
 import Image from "next/image";
+import { servedAsIs } from "@/lib/stored-photo";
 import Link from "next/link";
 import { useMemo } from "react";
 import { inr, plural } from "@/lib/format";
@@ -157,6 +158,7 @@ export function SavedLibrary({ looks, people }: { looks: SavedLook[]; people: Sa
                             alt={`${look.celebrity} at ${look.event}`}
                             fill
                             sizes="(max-width: 620px) 50vw, (max-width: 1023px) 33vw, 25vw"
+                            unoptimized={servedAsIs(look.photo)}
                           />
                         ) : (
                           <BlankFrame seed={look.slug} />

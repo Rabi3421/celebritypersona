@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { servedAsIs } from "@/lib/stored-photo";
 import { BlankFrame } from "@/components/site/Thumb";
 import Link from "next/link";
 import { occasionSlug } from "@/lib/slugs";
@@ -89,5 +90,5 @@ function OccasionTile({occasion}:{occasion:OccasionView}){
   // The countdown wins over the editorial peak line once a date is in range.
   const soon=occasion.daysAway!==null&&occasion.daysAway<=SOON_DAYS;
   const badge=soon?`In ${occasion.daysAway} days`:occasion.peak;
-  return <Link href={`/occasions/${occasionSlug(occasion)}`} className={styles.tile}>{tilePhoto(occasion)?<Image src={tilePhoto(occasion)!} alt={`A ${occasion.name.toLowerCase()} look decoded on CelebrityPersona`} fill sizes="(max-width:1023px) 50vw, 20vw"/>:<BlankFrame seed={occasion.name}/>}{badge?<span className={soon?styles.now:""}>{badge}</span>:null}{swapFrom!==null?<em>from {inr.format(swapFrom)}</em>:null}<div><h3>{occasion.name}</h3><p>{looks} {looks===1?"look":"looks"}{swapFrom!==null?` · swaps from ${inr.format(swapFrom)}`:""}</p><section>{[0,1,2,3].map((value)=>{const src=tilePhoto(occasion,value);return src?<Image key={value} src={src} alt="" width={34} height={44}/>:null;})}</section></div></Link>;
+  return <Link href={`/occasions/${occasionSlug(occasion)}`} className={styles.tile}>{tilePhoto(occasion)?<Image src={tilePhoto(occasion)!} alt={`A ${occasion.name.toLowerCase()} look decoded on CelebrityPersona`} fill sizes="(max-width:1023px) 50vw, 20vw" unoptimized={servedAsIs(tilePhoto(occasion))}/>:<BlankFrame seed={occasion.name}/>}{badge?<span className={soon?styles.now:""}>{badge}</span>:null}{swapFrom!==null?<em>from {inr.format(swapFrom)}</em>:null}<div><h3>{occasion.name}</h3><p>{looks} {looks===1?"look":"looks"}{swapFrom!==null?` · swaps from ${inr.format(swapFrom)}`:""}</p><section>{[0,1,2,3].map((value)=>{const src=tilePhoto(occasion,value);return src?<Image key={value} src={src} alt="" width={34} height={44}/>:null;})}</section></div></Link>;
 }

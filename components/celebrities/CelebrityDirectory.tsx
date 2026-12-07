@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { servedAsIs } from "@/lib/stored-photo";
 import Link from "next/link";
 import { plural } from "@/lib/format";
 import { useActionState, useMemo, useState } from "react";
@@ -58,6 +59,7 @@ function Portrait({
   celebrity,
   index = 0,
   describe,
+  asIs,
   ...rest
 }: {
   celebrity: CelebrityView;
@@ -67,6 +69,10 @@ function Portrait({
    *  outfits themselves — the images Google Images ranks for her name — so
    *  they carry a description too. */
   describe?: boolean;
+  /** Serve the stored file as-is (see lib/stored-photo.ts). Only on the
+   *  card-size frames: the 34–66px chips stay optimized, since the directory
+   *  lists every celebrity and a full 50KB file per chip would add up fast. */
+  asIs?: boolean;
 } & Omit<React.ComponentProps<typeof Image>, "src" | "alt">) {
   const src = portrait(celebrity, index);
   if (!src) return null;
@@ -75,6 +81,7 @@ function Portrait({
       src={src}
       alt={describe ? `${celebrity.name} in a look decoded on CelebrityPersona` : ""}
       {...rest}
+      unoptimized={asIs && servedAsIs(src)}
     />
   );
 }
@@ -274,7 +281,7 @@ export function CelebrityDirectory({
 function SpotlightCard({ celebrity, rank }: { celebrity: CelebrityView; rank: number }) {
   return (
     <Link className={styles.spotlightCard} href={`/celebrities/${celebritySlug(celebrity)}`}>
-      <div className={styles.spotlightImage}><Portrait celebrity={celebrity} index={1} describe fill sizes="(max-width: 1023px) 100vw, 33vw" /><span>#{rank}</span></div>
+      <div className={styles.spotlightImage}><Portrait celebrity={celebrity} index={1} describe fill sizes="(max-width: 1023px) 100vw, 33vw" asIs /><span>#{rank}</span></div>
       <div className={styles.spotlightBody}>
         <Portrait celebrity={celebrity} width={58} height={58} />
         <h2>{celebrity.name}</h2><p>{plural(celebrity.stats.looks, "look")}{celebrity.stats.brands[0] ? ` · ${celebrity.stats.brands[0].name}` : ""}</p>
@@ -292,7 +299,7 @@ function CelebrityCard({ celebrity, following, onFollow }: { celebrity: Celebrit
           <Portrait celebrity={celebrity} describe width={66} height={66} />
           <div><h2>{celebrity.name}</h2><p>{plural(celebrity.stats.looks, "look")} decoded</p><span>{celebrity.trending && <b>Trending</b>}{celebrity.stats.isNew && <em>New archive</em>}</span></div>
         </div>
-        <div className={styles.thumbnails}>{[0, 1, 2].map((index) => <Portrait key={index} celebrity={celebrity} index={index} describe width={180} height={240} />)}</div>
+        <div className={styles.thumbnails}>{[0, 1, 2].map((index) => <Portrait key={index} celebrity={celebrity} index={index} describe width={180} height={240} asIs />)}</div>
         <div className={styles.cardMeta}><CardStat value={celebrity.stats.averageSaving === null ? null : `${celebrity.stats.averageSaving}%`} label="Avg saving" /><CardStat value={priceRange(celebrity.stats.low, celebrity.stats.high)} label="Typical range" /></div>
         <p className={styles.brands}>{celebrity.stats.brands.slice(0, 5).map((brand) => brand.name).join(" · ")}</p>
       </Link>

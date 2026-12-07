@@ -1,5 +1,6 @@
 import { BlankFrame } from "@/components/site/Thumb";
 import Image from "next/image";
+import { servedAsIs } from "@/lib/stored-photo";
 import Link from "next/link";
 import { SectionHeading } from "./SectionHeading";
 import { revealClass } from "@/lib/reveal";
@@ -36,6 +37,7 @@ export async function Occasions() {
                 alt={`A ${occasion.name.toLowerCase()} outfit decoded on CelebrityPersona`}
                 fill
                 sizes="(max-width: 620px) 50vw, 25vw"
+                unoptimized={servedAsIs(occasion.image)}
               />
             ) : (
               <BlankFrame seed={occasion.name} />

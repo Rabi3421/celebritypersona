@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { servedAsIs } from "@/lib/stored-photo";
 import { outfitPhoto, outfitPhotos, type Outfit } from "@/lib/types";
 import { suggestPhotoAlt } from "@/lib/photo-alt";
 import type { CelebrityView } from "@/lib/archive";
@@ -102,6 +103,7 @@ export function OutfitThumb({
       fill
       sizes={sizes}
       preload={preload}
+      unoptimized={servedAsIs(photo.url)}
     />
   );
 }
@@ -129,6 +131,7 @@ export function CelebrityThumb({
       fill
       sizes={sizes}
       preload={preload}
+      unoptimized={servedAsIs(photo)}
     />
   );
 }

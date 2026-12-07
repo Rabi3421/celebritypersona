@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { servedAsIs } from "@/lib/stored-photo";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { publishedDay, wornBrands } from "@/lib/archive";
@@ -308,6 +309,17 @@ export function OutfitDetail({
                 fill
                 // `priority` is deprecated in Next 16; this hero is the LCP.
                 preload
+                // Straight from the bucket, not through /_next/image. Every
+                // stored photo is already a ≤50KB, ≤1200px WebP (see
+                // lib/photo-compress.ts), so the optimizer had nothing left to
+                // win — it only added a cold transform (fetch from Firebase,
+                // re-encode) before the first byte, could re-encode a 1200px
+                // source "up" to a 1920 candidate that came out larger, and
+                // spent the Hobby transformation allowance doing it. Served
+                // as-is, the frame and the thumbnails below share one URL per
+                // photo, so a thumbnail that has loaded has already fetched
+                // the full photo and switching to it is instant.
+                unoptimized={servedAsIs(shown.url)}
                 // The frame is capped against the viewport height, so it is
                 // never wider than this however wide the window gets. Saying
                 // 58vw here had the browser fetching a candidate half again
@@ -374,7 +386,19 @@ export function OutfitDetail({
                   >
                     {/* The photo's own alt, so every picture in the set is
                         described for image search, not only the one shown. */}
-                    <Image src={photo.url} alt={outfitAlt(outfit, index)} fill sizes="90px" />
+                    {/* The same as-is URL the frame uses, so each thumbnail
+                        doubles as the prefetch for its full photo. Eager, so
+                        that holds before anyone scrolls or taps; low priority,
+                        so it waits behind the hero. */}
+                    <Image
+                      src={photo.url}
+                      alt={outfitAlt(outfit, index)}
+                      fill
+                      sizes="90px"
+                      unoptimized={servedAsIs(photo.url)}
+                      loading="eager"
+                      fetchPriority="low"
+                    />
                   </button>
                 ))}
               </div>
@@ -717,6 +741,9 @@ export function OutfitDetail({
                   src={asidePhoto.url}
                   alt={outfitAlt(outfit, allPhotos.length - 1)}
                   fill
+                  // As-is, like the gallery above: the stored WebP is already
+                  // the small file the optimizer would have made.
+                  unoptimized={servedAsIs(asidePhoto.url)}
                   sizes="(max-width: 1023px) 100vw, 380px"
                 />
                 {asidePhoto.credit?.trim() ? (
