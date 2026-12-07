@@ -33,6 +33,25 @@ test("click window: totals and top outfits; an empty window is a real 0", () => 
     ...window,
     production: 5,
     outfits: [{ slug: "look-a", clicks: 3 }, { slug: "look-b", clicks: 2 }],
+    channels: { app: 0, mobile: 0, tablet: 0, desktop: 0, unknown: 0 },
   });
-  assert.deepEqual(summariseWindow({ total: [], outfits: [] }, window), { version: 1, ...window, production: 0, outfits: [] });
+  assert.deepEqual(summariseWindow({ total: [], outfits: [] }, window), {
+    version: 1,
+    ...window,
+    production: 0,
+    outfits: [],
+    channels: { app: 0, mobile: 0, tablet: 0, desktop: 0, unknown: 0 },
+  });
+});
+
+test("click window: clicks by channel — app first (from=/app/...), else the recorded device", () => {
+  const [, facet] = windowPipeline({ from: "a", to: "b" });
+  const group = facet.$facet.channels[0].$group._id.$cond;
+  assert.deepEqual(group[0], { $regexMatch: { input: { $ifNull: ["$sourcePage", ""] }, regex: "^/app/" } });
+  assert.deepEqual(group.slice(1), ["app", { $ifNull: ["$device", "unknown"] }]);
+  const summary = summariseWindow(
+    { total: [{ clicks: 6 }], outfits: [], channels: [{ _id: "app", clicks: 3 }, { _id: "mobile", clicks: 2 }, { _id: "unknown", clicks: 1 }, { _id: "toaster", clicks: 4 }] },
+    { from: "a", to: "b" },
+  );
+  assert.deepEqual(summary.channels, { app: 3, mobile: 2, tablet: 0, desktop: 0, unknown: 1 });
 });

@@ -645,7 +645,16 @@ export type LinkClick = {
    * Absent on clicks recorded before it was added; those stay unclassified.
    */
   env?: ClickEnvironment;
+  /**
+   * The kind of device, from the browser's user agent at click time: phone,
+   * tablet or computer. A category, never the user agent itself. Absent on
+   * clicks recorded before it was added. Clicks from the app are told apart
+   * by sourcePage (/app/...), not by this.
+   */
+  device?: ClickDevice;
 };
+
+export type ClickDevice = "mobile" | "tablet" | "desktop";
 
 export type ClickEnvironment = "production" | "preview" | "development" | "local";
 

@@ -5,6 +5,7 @@ import { recordLinkClick } from "@/lib/db/mutations";
 import { isStaffRequest } from "@/lib/staff";
 import { outfitSlug } from "@/lib/slugs";
 import { budgetSwapsOf, budgetTier, isBuyable, isMonetised, linkTarget, pieceLink, type PieceSide } from "@/lib/types";
+import { clickDevice } from "@/lib/click-device";
 
 /**
  * Every outbound click on a retailer link.
@@ -91,6 +92,7 @@ export async function GET(request: Request, { params }: Params) {
   const agent = request.headers.get("user-agent") ?? "";
   // A team browser (lib/staff.ts) still goes to the shop, but is not counted.
   if (!BOT.test(agent) && !isStaffRequest(request.headers.get("cookie"))) {
+    const device = clickDevice(agent);
     await recordLinkClick({
       at: new Date().toISOString(),
       outfitId: outfit.id,
@@ -108,6 +110,8 @@ export async function GET(request: Request, { params }: Params) {
       affiliate: isMonetised(link),
       // Previews and local builds share this database; the daily report counts production only.
       env: clickEnvironment(),
+      // Phone, tablet or computer: a category from the user agent, which is not stored.
+      ...(device ? { device } : {}),
     });
   }
 

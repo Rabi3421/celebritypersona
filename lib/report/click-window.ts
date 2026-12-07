@@ -39,16 +39,39 @@ export function windowPipeline({ from, to }: ClickWindow) {
           { $sort: { clicks: -1, _id: 1 } },
           { $limit: TOP_OUTFITS },
         ],
+        // Where the click came from: the app (its links carry from=/app/...),
+        // else the device category the click route recorded.
+        channels: [
+          {
+            $group: {
+              _id: {
+                $cond: [
+                  { $regexMatch: { input: { $ifNull: ["$sourcePage", ""] }, regex: "^/app/" } },
+                  "app",
+                  { $ifNull: ["$device", "unknown"] },
+                ],
+              },
+              clicks: { $sum: 1 },
+            },
+          },
+        ],
       },
     },
   ];
 }
 
-type Facets = { total?: { clicks?: unknown }[]; outfits?: { _id?: unknown; clicks?: unknown }[] };
+type Facets = {
+  total?: { clicks?: unknown }[];
+  outfits?: { _id?: unknown; clicks?: unknown }[];
+  channels?: { _id?: unknown; clicks?: unknown }[];
+};
+
+export const CHANNELS = ["app", "mobile", "tablet", "desktop", "unknown"] as const;
+export type Channel = (typeof CHANNELS)[number];
 
 const count = (value: unknown) => (typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : 0);
 
-/** The response body: v1, the window as asked, the total and the top outfits. */
+/** The response body: v1, the window as asked, the total, the top outfits and clicks by channel. */
 export function summariseWindow(facets: Facets | undefined, window: ClickWindow) {
   return {
     version: 1 as const,
@@ -57,5 +80,9 @@ export function summariseWindow(facets: Facets | undefined, window: ClickWindow)
     outfits: (facets?.outfits ?? [])
       .filter((row) => typeof row._id === "string" && row._id)
       .map((row) => ({ slug: row._id as string, clicks: count(row.clicks) })),
+    // app · mobile / tablet / desktop browser · unknown (clicks from before devices were recorded).
+    channels: Object.fromEntries(
+      CHANNELS.map((channel) => [channel, (facets?.channels ?? []).filter((row) => row._id === channel).reduce((sum, row) => sum + count(row.clicks), 0)]),
+    ) as Record<Channel, number>,
   };
 }
