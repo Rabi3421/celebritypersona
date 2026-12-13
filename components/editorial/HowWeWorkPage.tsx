@@ -25,7 +25,7 @@ const checks = [
   },
   {
     what: "Piece identification",
-    how: "Confirmed against the photograph by a person",
+    how: "Reviewed by an editor before the look goes live",
     when: "On publish",
   },
   {
@@ -38,7 +38,7 @@ const checks = [
 export const howWeWorkFaqs = [
   {
     q: "Do you use AI to identify the clothes?",
-    a: "No. A person looks at each photograph and works out what the pieces are. Image recognition is confidently wrong too often for a site whose entire value is being right about the brand.",
+    a: "Yes, as a research assistant. For most looks, AI studies the photograph, lists the visible pieces, searches for the brands and prices, suggests alternatives and drafts the notes. It can be wrong, so it never publishes anything itself: an editor reviews every look before it goes live.",
   },
   {
     q: "Is a swap a fake or a first copy?",
@@ -67,8 +67,9 @@ export function HowWeWorkPage() {
           <p className={styles.eyebrow}>Method</p>
           <h1>How a look gets decoded</h1>
           <p className={styles.lede}>
-            Five steps, done by people, in this order. If any step fails we
-            publish the gap rather than filling it with a guess.
+            Five steps, in this order. AI helps with the research on most looks;
+            an editor reviews every one before it is published. If any step
+            fails we publish the gap rather than filling it with a guess.
           </p>
         </div>
       </header>
@@ -94,10 +95,10 @@ export function HowWeWorkPage() {
               <div>
                 <h3>Identify every piece</h3>
                 <p>
-                  A person works through the outfit and names each item: the
-                  brand, the specific product, the season where it matters. We
-                  cross-check against runway galleries, brand listings and the
-                  stylist&apos;s own posts.
+                  We work through the outfit and name each item: the brand, the
+                  specific product, the season where it matters. On most looks
+                  an AI research assistant makes the first pass, searching brand
+                  listings and public posts, and an editor reviews what it found.
                 </p>
                 <ul>
                   <li>Confirmed means we can point at the product.</li>
@@ -148,8 +149,8 @@ export function HowWeWorkPage() {
               <div>
                 <h3>Check it, then keep checking it</h3>
                 <p>
-                  Before publishing we open every link ourselves. After
-                  publishing we keep the verification date visible and flag overdue reviews, because a dead link on a
+                  An editor reviews the look, including anything the research
+                  could not settle, before it goes live. After publishing we keep the verification date visible and flag overdue reviews, because a dead link on a
                   shopping site is worse than no link at all.
                 </p>
               </div>

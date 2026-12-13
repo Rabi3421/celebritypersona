@@ -18,7 +18,7 @@ export const homeContent: HomeContent = {
     {
       n: "01",
       title: "We identify every piece",
-      body: "By hand, not scraped. Brand, item, exact product page.",
+      body: "Brand, item, exact product page. Reviewed by an editor before it goes live.",
     },
     {
       n: "02",
@@ -34,8 +34,8 @@ export const homeContent: HomeContent = {
   trustPoints: [
     {
       n: "01",
-      title: "A person, not a scraper",
-      body: "Every piece is identified by hand. If we can't confirm a brand, we mark it unidentified rather than guess.",
+      title: "An editor reviews every look",
+      body: "AI helps with the research; an editor decides what is published. If we can't confirm a brand, we mark it unidentified rather than guess.",
     },
     {
       n: "02",

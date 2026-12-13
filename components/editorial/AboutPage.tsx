@@ -108,10 +108,11 @@ export async function AboutPage() {
               <div>
                 <h3>Identify</h3>
                 <p>
-                  A person looks at the photograph and works out what each piece
-                  is. Brand, item, the specific product where we can find it. Not
-                  a scraper, not a guess. Where we cannot confirm something we
-                  label it unidentified and leave it there.
+                  We work out what each piece in the photograph is: brand, item,
+                  the specific product where we can find it. AI helps with the
+                  research on most looks, and an editor reviews every one. Where
+                  we cannot confirm something we label it unidentified and leave
+                  it there.
                 </p>
               </div>
             </div>

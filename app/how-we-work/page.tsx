@@ -10,7 +10,7 @@ import { site } from "@/lib/site-config";
 
 export const metadata: Metadata = pageMetadata({
   title: "How We Decode a Celebrity Look",
-  description: "The five steps behind every decode: sourcing the photo, identifying each piece by hand, pricing it, and finding an affordable alternative.",
+  description: "The five steps behind every decode: sourcing the photo, identifying each piece, pricing it, finding an affordable alternative, and an editor's review.",
   path: "/how-we-work",
 });
 
