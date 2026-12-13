@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { servedAsIs } from "@/lib/stored-photo";
+import { photoSrc, servedAsIs } from "@/lib/stored-photo";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { publishedDay, wornBrands } from "@/lib/archive";
@@ -303,13 +303,13 @@ export function OutfitDetail({
             <figure className={styles.frame}>
               {shown ? (
               <Image
-                src={shown.url}
+                src={photoSrc(shown.url)}
                 // What the editor says the photo shows, when she has said it.
                 alt={outfitAlt(outfit, photos.indexOf(shown))}
                 fill
                 // `priority` is deprecated in Next 16; this hero is the LCP.
                 preload
-                // Straight from the bucket, not through /_next/image. Every
+                // The stored file itself, not through /_next/image. Every
                 // stored photo is already a ≤50KB, ≤1200px WebP (see
                 // lib/photo-compress.ts), so the optimizer had nothing left to
                 // win — it only added a cold transform (fetch from Firebase,
@@ -391,7 +391,7 @@ export function OutfitDetail({
                         that holds before anyone scrolls or taps; low priority,
                         so it waits behind the hero. */}
                     <Image
-                      src={photo.url}
+                      src={photoSrc(photo.url)}
                       alt={outfitAlt(outfit, index)}
                       fill
                       sizes="90px"
@@ -738,7 +738,7 @@ export function OutfitDetail({
             {asidePhoto ? (
               <figure className={styles.asideShot}>
                 <Image
-                  src={asidePhoto.url}
+                  src={photoSrc(asidePhoto.url)}
                   alt={outfitAlt(outfit, allPhotos.length - 1)}
                   fill
                   // As-is, like the gallery above: the stored WebP is already

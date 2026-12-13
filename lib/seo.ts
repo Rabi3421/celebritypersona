@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { site } from "@/lib/site-config";
+import { photoSrc } from "@/lib/stored-photo";
 
 /**
  * One place that builds the head of every public page.
@@ -187,7 +188,8 @@ export const absolute = (path: string) => `${site.url}${path}`;
 export function imageObject(photo: { url: string; alt?: string; credit?: string }) {
   return {
     "@type": "ImageObject",
-    url: photo.url,
+    // The address the page itself shows the photo at.
+    url: new URL(photoSrc(photo.url), site.url).href,
     ...(photo.alt?.trim() ? { caption: photo.alt.trim() } : {}),
     ...(photo.credit?.trim() ? { creditText: photo.credit.trim() } : {}),
   };

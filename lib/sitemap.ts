@@ -9,6 +9,7 @@ import { effectiveCredit, hasSubstance, outfitPhotos } from "@/lib/types";
 import { isSpecificCredit } from "@/lib/photo-credit";
 import { hubIndexable, wordCount } from "@/lib/indexing";
 import type { Outfit } from "@/lib/types";
+import { photoSrc } from "@/lib/stored-photo";
 
 /**
  * Only URLs this site is asking Google to index.
@@ -115,7 +116,7 @@ function latest(...days: (Date | undefined)[]): Date | undefined {
 function images(outfit: Outfit) {
   const credited = outfitPhotos(outfit)
     .filter((photo) => isSpecificCredit(effectiveCredit(outfit, photo)))
-    .map((photo) => photo.url);
+    .map((photo) => new URL(photoSrc(photo.url), site.url).href);
   return credited.length ? { images: credited } : {};
 }
 

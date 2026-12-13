@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { servedAsIs } from "@/lib/stored-photo";
+import { photoSrc, servedAsIs } from "@/lib/stored-photo";
 import Link from "next/link";
 import { inr } from "@/lib/format";
 
@@ -69,7 +69,7 @@ export function HeroShowcase({ latest }: { latest?: HeroLatest | null }) {
               <span className="hx-latest-img">
                 {/* As-is: the same file the "Decoded this week" card below
                     loads, so this costs nothing extra. */}
-                <Image src={latest.photo} alt="" fill sizes="64px" unoptimized={servedAsIs(latest.photo)} />
+                <Image src={photoSrc(latest.photo)} alt="" fill sizes="64px" unoptimized={servedAsIs(latest.photo)} />
               </span>
               <span className="hx-latest-text">
                 <em>Just decoded</em>
