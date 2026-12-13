@@ -148,12 +148,12 @@ export function finalDescription(outfit: OutfitSeoInput): string {
   return clampDescription(describe(outfit));
 }
 
-/** What a piece is called in a title: its category, or failing that the last
- *  word of its name. */
+/** What a piece is called in a title: its category, or failing that the garment
+ *  its name mentions, or the name itself. */
 const garmentName = (piece: { name: string; category?: string }) =>
   piece.category && piece.category !== "other"
     ? piece.category.replace(/(^|[\s-])([a-z])/g, (_, lead: string, letter: string) => lead + letter.toUpperCase())
-    : garmentOf(piece.name);
+    : garmentOf(piece) || piece.name;
 
 /* ------------------------------------------------------------ keywords */
 
