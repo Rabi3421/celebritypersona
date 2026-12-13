@@ -14,6 +14,7 @@ import { bandComposition, budgetTiers, byNewest, publishedDay } from "@/lib/arch
 import styles from "@/app/occasions/[slug]/occasion-detail.module.css";
 import { dayValue, daysUntilDay, formatDay } from "@/lib/dates";
 import { plural } from "@/lib/format";
+import { occasionNoun, occasionPhrase, wearToPhrase } from "@/lib/occasion-words";
 import { CardPrice, cardPriceValues } from "@/components/site/CardPrice";
 
 type SortMode="new"|"saving"|"cheap";
@@ -21,33 +22,6 @@ const inr=new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximum
 const dateFmt=new Intl.DateTimeFormat("en-IN",{day:"numeric",month:"short",year:"numeric"});
 /** Null when nothing on the look is priced on both sides. */
 const saving=(outfit:Outfit)=>savingPercent(outfit);
-/** "an airport look", not "a airport look". */
-const article=(word:string)=>/^[aeiou]/i.test(word)?"an":"a";
-
-/**
- * How an occasion reads inside a sentence.
- *
- * Most are common nouns and take an article: "wear to a sangeet". Festivals
- * are proper nouns and take neither an article nor a lowercase letter, so the
- * page was asking "What to actually wear to a diwali". This is a fact about
- * the language rather than about the data, which is why it is a list here and
- * not a field on the record.
- */
-const PROPER_NOUN_OCCASIONS=new Set(["diwali","navratri","karwa chauth","holi","eid"]);
-const occasionPhrase=(name:string)=>
-  PROPER_NOUN_OCCASIONS.has(name.toLowerCase())
-    ?name
-    :`${article(name)} ${name.toLowerCase()}`;
-
-/** A few occasions are named with an adjective, which reads fine before
- *  "look" ("a festive look") but not where the sentence wants the event
- *  itself: "What to actually wear to a festive", "When is your Casual?". */
-const OCCASION_NOUNS:Record<string,string>={festive:"festive occasion",casual:"casual day out"};
-const occasionNoun=(name:string)=>OCCASION_NOUNS[name.toLowerCase()]??name;
-const wearToPhrase=(name:string)=>
-  OCCASION_NOUNS[name.toLowerCase()]
-    ?`${article(occasionNoun(name))} ${occasionNoun(name)}`
-    :occasionPhrase(name);
 // formatDay, the day maths and the countdown all come from lib/dates.ts now,
 // so this page and the occasions hub can no longer disagree about what day it is.
 

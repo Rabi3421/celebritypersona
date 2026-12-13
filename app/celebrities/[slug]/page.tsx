@@ -12,6 +12,7 @@ import { celebrityBio } from "@/lib/celebrity-bio";
 import { celebritySlug, outfitSlug } from "@/lib/slugs";
 import { breadcrumbs, jsonLd, pageMetadata } from "@/lib/seo";
 import { site } from "@/lib/site-config";
+import { photoSrc } from "@/lib/stored-photo";
 import { getCelebrityBySlug, getCelebrityViews, getPublishedOutfits, movedCelebritySlug } from "@/lib/db/content";
 import type { CelebrityView } from "@/lib/archive";
 import { sameName } from "@/lib/archive";
@@ -119,7 +120,7 @@ export default async function CelebrityProfilePage({ params }: Props) {
         url: canonical,
         description: bio[0],
         ...(celebrity.sameAs?.length ? { sameAs: celebrity.sameAs } : {}),
-        ...(celebrity.stats.photos[0] ? { image: celebrity.stats.photos[0] } : {}),
+        ...(celebrity.stats.photos[0] ? { image: new URL(photoSrc(celebrity.stats.photos[0]), site.url).href } : {}),
       },
       about: { "@id": `${canonical}#person` },
     },

@@ -115,7 +115,7 @@ export function pageMetadata({
   const snippet = clampDescription(description);
 
   const cards = images?.length
-    ? images.slice(0, 4).map((image) => ({ url: image.url, alt: image.alt ?? title }))
+    ? images.slice(0, 4).map((image) => ({ url: photoSrc(image.url), alt: image.alt ?? title }))
     : [DEFAULT_OG_IMAGE];
 
   return {
