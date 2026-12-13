@@ -73,7 +73,7 @@ import type {
  */
 function revalidateSite(touched: string[] = []) {
   // The layout alone missed the sitemap, llms.txt and the search index.
-  revalidatePublicSite();
+  revalidatePublicSite(touched);
   const ping = () => pingIndexNow([...ARCHIVE_HUBS, ...touched]).catch(() => {});
   // after(): on Vercel the function may be frozen the moment the response is
   // sent, and a fire-and-forget fetch can die with it. after() keeps it alive
