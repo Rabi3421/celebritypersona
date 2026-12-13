@@ -105,6 +105,7 @@ const EXISTING: Record<string, { area: Area; why: string; fix: string }> = {
   lead: { area: "content", why: "The title, description and look sheet are built around the lead piece.", fix: "Pick the piece the look is about." },
   categories: { area: "products", why: "Categories file the look under the right hubs and power related looks.", fix: "Give every piece a category." },
   about: { area: "content", why: "Original writing is what a search engine cannot get from a product page.", fix: "Write about the styling, fabric and where it works — in your own words." },
+  "research-notes": { area: "content", why: "A note meant for the editor tells readers the page was never finished.", fix: "Settle the point, then delete or rewrite the sentence." },
   unique: { area: "keyword", why: "Two live pages on one search compete with each other.", fix: "Choose a more specific keyword (add the colour, brand or event)." },
   decoded: { area: "products", why: "A look with no swap and no confirmed price stays off the site even when published.", fix: "Add a swap with a price, or confirm the original price." },
   "keyword-intro": { area: "content", why: "The first paragraph confirms to readers and search engines that they are in the right place.", fix: "Mention the keyword's words early in the first paragraph." },

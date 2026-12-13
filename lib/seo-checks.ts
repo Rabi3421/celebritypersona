@@ -1,6 +1,7 @@
 import { wordCount } from "@/lib/indexing";
 import { creditProblems } from "@/lib/photo-credit";
 import { finalDescription, headline, keywordWords, missingWords, words, type OutfitSeoInput } from "@/lib/outfit-seo";
+import { leakedResearchNotes } from "@/lib/research-notes";
 import { outfitOccasions, hasSwap, hasWornPrice } from "@/lib/types";
 import type { PieceCategory } from "@/lib/taxonomy";
 
@@ -23,6 +24,7 @@ export type SeoDraft = OutfitSeoInput & {
   occasions?: string[];
   images: { url: string; alt?: string; credit?: string }[];
   photoCredit?: string;
+  faqs?: { question: string; answer: string }[];
   /** Whether the editor picked the lead, rather than it being inferred. */
   leadChosen: boolean;
 };
@@ -116,6 +118,17 @@ export function seoChecks(
   )];
   const undecoded = mentioned.filter((category) => !draft.items.some((item) => item.category === category));
 
+  // Everything a reader sees that research may have written.
+  const leaked = leakedResearchNotes([
+    draft.event,
+    draft.seoTitle,
+    draft.seoDescription,
+    ...notes,
+    ...(draft.faqs ?? []).flatMap((faq) => [faq.question, faq.answer]),
+    ...draft.items.flatMap((item) => [item.name, item.note]),
+    ...draft.images.map((image) => image.alt),
+  ]);
+
   const dollarsIn = [
     ...(ownDescription && hasDollars(ownDescription) && !hasRupees(ownDescription) ? ["the search description"] : []),
     ...(hasDollars(about) && !hasRupees(about) ? ["About this look"] : []),
@@ -162,6 +175,12 @@ export function seoChecks(
       aboutWords >= MIN_ABOUT_WORDS,
       `About this look has ${MIN_ABOUT_WORDS}+ words`,
       `${aboutWords} of ${MIN_ABOUT_WORDS}.`,
+    ),
+    critical(
+      "research-notes",
+      leaked.length === 0,
+      "No research notes left in the text",
+      leaked.length ? `Written for the editor, not the reader: “${leaked[0].length > 200 ? `${leaked[0].slice(0, 197)}…` : leaked[0]}”${leaked.length > 1 ? ` and ${leaked.length - 1} more` : ""}` : undefined,
     ),
     critical(
       "unique",

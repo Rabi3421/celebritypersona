@@ -23,6 +23,8 @@ const FIXABLE: Record<string, (detail: string) => string> = {
   "keyword-intro": (detail) => `notes[0], the first paragraph, must contain every word of primaryKeyword (${detail}).`,
   "keyword-description": (detail) => `seoDescription must contain every word of primaryKeyword (${detail}).`,
   about: (detail) => `notes must add up to at least 150 words of real substance, not filler (${detail}).`,
+  "research-notes": (detail) =>
+    `Text the reader sees must not contain notes to the editor or say which pages could not be read. Move each one to checks and rewrite or remove the sentence. ${detail}`,
   rupees: (detail) => `Prices must be in ₹ (${detail}).`,
   accessories: (detail) =>
     `${detail} Either add each of those pieces to items (with null for anything you cannot confirm, plus a check), or stop mentioning them in notes.`,
