@@ -79,9 +79,10 @@ export default async function AuthorPage() {
             <p className={styles.eyebrow}>{author.role}</p>
             <h1>{author.name}</h1>
             <p className={styles.lede}>
-              Every look on this site is decoded by hand — {plural(totals.looks, "look")} so
-              far, {plural(totals.pieces, "piece")} identified one at a time. Nothing here is
-              scraped, and nothing is published that could not be checked.
+              The editor who reviews every look on this site before it goes live —{" "}
+              {plural(totals.looks, "look")} and {plural(totals.pieces, "piece")} so far. AI helps
+              with the research on most of them; what gets published is the editor&rsquo;s
+              decision.
             </p>
           </div>
         </header>
@@ -99,9 +100,10 @@ export default async function AuthorPage() {
               <h2>How a look gets decoded</h2>
             </div>
             <p className={styles.prose}>
-              A person looks at the photograph and works out what each piece is, finds the
-              closest thing you can actually buy, and records when the prices were last
-              checked. Where a label cannot be confirmed it is marked unidentified and left
+              Each piece in the photograph is identified and matched with the closest thing
+              you can actually buy, and the date its prices were last checked is recorded. On
+              most looks an AI research assistant makes the first pass, and the editor reviews
+              it before publishing. Where a label cannot be confirmed it is marked unidentified and left
               there. <Link href="/how-we-work">The full method is written up here →</Link>
             </p>
           </section>

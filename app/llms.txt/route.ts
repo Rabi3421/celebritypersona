@@ -58,8 +58,9 @@ are marked as such on the page.
 ## How a look is decoded
 
 ${site.url}/how-we-work describes the method: sourcing the photograph,
-identifying each piece by hand, pricing the original, finding an alternative,
-and re-checking the links. Corrections are published at ${site.url}/corrections.
+identifying each piece, pricing the original, finding an alternative, and
+re-checking the links. AI assists with the research on most looks, and an editor
+reviews every look before it is published. Corrections are published at ${site.url}/corrections.
 
 ## Browse
 

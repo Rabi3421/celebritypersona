@@ -84,7 +84,7 @@ export default async function OutfitPreview({
 function editorSection(checkId: string): string {
   if (["photos", "alt", "credit"].includes(checkId)) return "photos";
   if (checkId === "keyword-slug") return "slug";
-  if (["about", "keyword-intro"].includes(checkId)) return "notes";
+  if (["about", "keyword-intro", "research-notes"].includes(checkId)) return "notes";
   if (["lead", "categories", "price", "decoded", "accessories", "rupees"].includes(checkId)) return "pieces";
   return "keyword";
 }

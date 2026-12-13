@@ -16,9 +16,9 @@ import type { PieceLinkInput } from "@/lib/seo-review/audit";
 export type OutfitSnapshot = SeoDraft & {
   status: string;
   secondaryKeywords: string[];
+  faqs: { question: string; answer: string }[];
   /** Read only by the SEO review panel (lib/seo-review); the checklist ignores them. */
   date: string;
-  faqs: { question: string; answer: string }[];
   links: PieceLinkInput[];
 };
 
@@ -44,7 +44,7 @@ function readLinks(data: FormData): PieceLinkInput[] {
     .filter((link) => link.url || link.affiliateUrl);
 }
 
-const PIECE_FIELDS = ["id", "name", "category", "colours", "wornBrand", "worn", "swapBrand", "swap"];
+const PIECE_FIELDS = ["id", "name", "category", "colours", "wornBrand", "worn", "swapBrand", "swap", "note"];
 
 const money = (value: string) => (/^\d+$/.test(value) && Number(value) > 0 ? Number(value) : undefined);
 
@@ -67,6 +67,7 @@ export function readOutfitSnapshot(form: HTMLFormElement): OutfitSnapshot {
     ...(money(values.worn) ? { worn: money(values.worn) } : {}),
     ...(values.swapBrand ? { swapBrand: values.swapBrand } : {}),
     ...(money(values.swap) ? { swap: money(values.swap) } : {}),
+    ...(values.note ? { note: values.note } : {}),
   }));
   const chosen = pieces.findIndex((row) => String(row.index) === lead);
 
