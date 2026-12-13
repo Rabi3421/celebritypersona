@@ -115,22 +115,75 @@ function tally(values: string[]): { name: string; count: number }[] {
  * the archive cannot support.
  */
 
-/** Words that name a category rather than the garment, so "Co-ord set" does
- *  not collapse to "Set". */
-const GENERIC_TAIL = new Set(["set", "suit", "pair", "co-ord", "coord", "ord"]);
-
 const titleCase = (value: string) =>
   value.charAt(0).toUpperCase() + value.slice(1).toLowerCase();
 
-/** The garment a piece name ends on: "Ivory cotton kurta" -> "Kurta". */
-export function garmentOf(name: string) {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return "";
-  const last = words[words.length - 1].replace(/[^\p{L}\p{N}-]/gu, "");
-  if (GENERIC_TAIL.has(last.toLowerCase()) && words.length > 1) {
-    return titleCase(`${words[words.length - 2]} ${last}`);
+/**
+ * Garment words, and what each is called in a list. Filed under the same names
+ * as `PIECE_CATEGORIES` where one fits, so a piece with no category is counted
+ * together with the pieces that have one.
+ */
+const GARMENT_WORDS: [RegExp, string][] = [
+  [/co-?ords?/, "co-ord"],
+  [/(?:kurta|sharara|salwar|palazzo|suit) set|sharara|gharara|salwar|kurt[ai]s?/, "kurta set"],
+  [/cape set/, "cape set"],
+  [/sarees?|saris?/, "saree"],
+  [/lehengas?/, "lehenga"],
+  [/anarkalis?/, "anarkali"],
+  [/jumpsuits?/, "jumpsuit"],
+  [/gowns?/, "gown"],
+  [/dress(?:es)?/, "dress"],
+  [/skirts?/, "skirt"],
+  [/blouses?|tops?|tanks?|cardigans?|camisoles?|corsets?/, "top"],
+  [/shirts?/, "shirt"],
+  [/blazers?/, "blazer"],
+  [/jackets?/, "jacket"],
+  [/trousers?|pants?|palazzos?/, "trousers"],
+  [/jeans?/, "jeans"],
+  [/dupattas?|stoles?|shawls?/, "dupatta"],
+  [/heels?|stilettos?|pumps?/, "heels"],
+  [/sandals?/, "sandals"],
+  [/flats?|juttis?|mojaris?|loafers?/, "flats"],
+  [/sneakers?/, "sneakers"],
+  [/boots?/, "boots"],
+  [/bags?|clutch(?:es)?|potlis?|totes?|purses?/, "bag"],
+  [/earrings?|jhumkas?|studs?|hoops?/, "earrings"],
+  [/necklaces?|chokers?|pendants?/, "necklace"],
+  [/rings?/, "ring"],
+  [/bangles?|bracelets?|kadas?|cuffs?/, "bangles"],
+  [/jewell?ery/, "jewellery"],
+  [/sunglasses/, "sunglasses"],
+  [/belts?/, "belt"],
+  [/watch(?:es)?/, "watch"],
+];
+const GARMENT_PATTERNS = GARMENT_WORDS.map(
+  ([words, name]) => [new RegExp(`(?<![a-z-])(?:${words.source})(?![a-z-])`, "g"), name] as const,
+);
+
+/** The last garment word in a text, or "". The longer match wins where two start together. */
+function garmentIn(text: string) {
+  let found = { name: "", at: -1, length: 0 };
+  for (const [pattern, name] of GARMENT_PATTERNS) {
+    for (const match of text.matchAll(pattern)) {
+      const { index: at, 0: { length } } = match;
+      if (at > found.at || (at === found.at && length > found.length)) found = { name, at, length };
+    }
   }
-  return titleCase(last);
+  return found.name;
+}
+
+/**
+ * What a piece is called in a list: the category an editor picked, or else a
+ * garment word in its name. Empty when neither says, and callers leave it out.
+ *
+ * It used to be the last word of the name, which product names do not respect:
+ * "Printed Red Tissue Saree (SRE 9305)" was counted as a garment called 9305.
+ */
+export function garmentOf(piece: { name: string; category?: string }) {
+  if (piece.category && piece.category !== "other") return titleCase(piece.category);
+  const name = piece.name.toLowerCase();
+  // "Red Saree With Velvet Blouse" is a saree; what follows "with" is trim.
+  return titleCase(garmentIn(name.split(/\bwith\b/)[0]) || garmentIn(name));
 }
 
 /** Colour words editors actually write into piece names. */
@@ -259,7 +312,7 @@ export const swappedToBrand = (outfits: Outfit[], name: string) =>
 
 /** The garments a set of looks is actually made of, commonest first. */
 export const garmentsIn = (outfits: Outfit[], limit = 6) =>
-  tally(outfits.flatMap((outfit) => outfit.items.map((item) => garmentOf(item.name))))
+  tally(outfits.flatMap((outfit) => outfit.items.map((item) => garmentOf(item))))
     .filter((garment) => garment.name)
     .slice(0, limit);
 
@@ -654,7 +707,7 @@ export function heroLook(outfits: Outfit[]): HeroLook | null {
     event: chosen.event,
     items: chosen.items.filter(comparable).map((item) => ({
       name: item.name,
-      short: garmentOf(item.name),
+      short: garmentOf(item) || item.name,
       wornBrand: item.wornBrand,
       swapBrand: item.swapBrand,
       worn: item.worn,
@@ -695,7 +748,7 @@ export function dupeOfTheWeek(outfits: Outfit[]): DupePick | null {
       image: photos[0]?.url,
     },
     swap: {
-      name: `${best.item.swapBrand} ${garmentOf(best.item.name).toLowerCase()}`,
+      name: `${best.item.swapBrand} ${garmentOf(best.item).toLowerCase()}`.trim(),
       brand: best.item.swapBrand,
       price: best.item.swap,
       image: photos[1]?.url ?? photos[0]?.url,
@@ -960,7 +1013,7 @@ export function bandComposition(outfits: Outfit[], cap: number, limit = 4) {
   const byGarment = new Map<string, number[]>();
   for (const outfit of within) {
     for (const item of outfit.items.filter(hasSwap)) {
-      const key = garmentOf(item.name);
+      const key = garmentOf(item);
       if (!key) continue;
       byGarment.set(key, [...(byGarment.get(key) ?? []), item.swap]);
     }
