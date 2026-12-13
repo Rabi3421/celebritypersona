@@ -1,6 +1,6 @@
 import { BlankFrame } from "@/components/site/Thumb";
 import Image from "next/image";
-import { servedAsIs } from "@/lib/stored-photo";
+import { photoSrc, servedAsIs } from "@/lib/stored-photo";
 import { SectionHeading } from "./SectionHeading";
 import { inr } from "@/lib/format";
 import { dupeOfTheWeek } from "@/lib/archive";
@@ -26,7 +26,7 @@ export async function DupeOfTheWeek() {
             {dupe.worn.image ? (
               <Image
                 className="home-cover"
-                src={dupe.worn.image}
+                src={photoSrc(dupe.worn.image)}
                 unoptimized={servedAsIs(dupe.worn.image)}
                 alt={`${dupe.celebrity} wearing the ${dupe.worn.name} by ${dupe.worn.brand}`}
                 fill
@@ -46,7 +46,7 @@ export async function DupeOfTheWeek() {
             {dupe.swap.image ? (
               <Image
                 className="home-cover"
-                src={dupe.swap.image}
+                src={photoSrc(dupe.swap.image)}
                 unoptimized={servedAsIs(dupe.swap.image)}
                 alt={`The ${dupe.swap.name} by ${dupe.swap.brand}, the affordable alternative`}
                 fill

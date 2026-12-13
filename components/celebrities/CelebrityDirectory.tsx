@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { servedAsIs } from "@/lib/stored-photo";
+import { photoSrc, servedAsIs } from "@/lib/stored-photo";
 import Link from "next/link";
 import { plural } from "@/lib/format";
 import { useActionState, useMemo, useState } from "react";
@@ -78,7 +78,7 @@ function Portrait({
   if (!src) return null;
   return (
     <Image
-      src={src}
+      src={asIs ? photoSrc(src) : src}
       alt={describe ? `${celebrity.name} in a look decoded on CelebrityPersona` : ""}
       {...rest}
       unoptimized={asIs && servedAsIs(src)}

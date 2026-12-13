@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { servedAsIs } from "@/lib/stored-photo";
+import { photoSrc, servedAsIs } from "@/lib/stored-photo";
 import { outfitPhoto, outfitPhotos, type Outfit } from "@/lib/types";
 import { suggestPhotoAlt } from "@/lib/photo-alt";
 import type { CelebrityView } from "@/lib/archive";
@@ -98,7 +98,7 @@ export function OutfitThumb({
   if (!photo) return <Blank seed={outfit.id} />;
   return (
     <Image
-      src={photo.url}
+      src={photoSrc(photo.url)}
       alt={decorative ? "" : outfitAlt(outfit)}
       fill
       sizes={sizes}
@@ -126,7 +126,7 @@ export function CelebrityThumb({
   if (!photo) return <Blank seed={celebrity.id} />;
   return (
     <Image
-      src={photo}
+      src={photoSrc(photo)}
       alt={decorative ? "" : `${celebrity.name} in a look decoded on CelebrityPersona`}
       fill
       sizes={sizes}

@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { servedAsIs } from "@/lib/stored-photo";
+import { photoSrc, servedAsIs } from "@/lib/stored-photo";
 import Link from "next/link";
 import { SectionHeading } from "./SectionHeading";
 import { inr } from "@/lib/format";
@@ -35,7 +35,7 @@ export async function DecodedThisWeek() {
                   {look.image ? (
                     <Image
                       className="home-cover"
-                      src={look.image}
+                      src={photoSrc(look.image)}
                       alt={`${look.celebrity} at ${look.event}`}
                       fill
                       sizes="(max-width: 700px) 72vw, 20vw"
