@@ -1,6 +1,7 @@
 import type { BrandView, CelebrityView, OccasionView } from "@/lib/archive";
 import { budgetLabel } from "@/lib/budget";
 import { plural } from "@/lib/format";
+import { occasionInline, wearToPhrase } from "@/lib/occasion-words";
 
 /**
  * The generated titles and descriptions of the hub pages — what a celebrity,
@@ -25,11 +26,11 @@ export function celebrityDescription(celebrity: CelebrityView) {
     return `${her} outfits, decoded piece by piece — the brand of every item, the price where we could confirm it, and an affordable alternative. No look is decoded yet; new ones are added as they are published.`;
   }
 
-  const events = occasions.slice(0, 3).map((occasion) => occasion.name.toLowerCase());
+  const events = occasions.slice(0, 3).map((occasion) => occasionInline(occasion.name));
   const labels = brands.slice(0, 2).map((brand) => brand.name);
   const where = events.length ? ` Covering ${events.join(", ")} looks.` : "";
   const who = labels.length ? ` Labels worn include ${labels.join(" and ")}.` : "";
-  return `${plural(looks, "look")} of ${her}'s decoded piece by piece — every item identified, priced where confirmed, with affordable alternatives.${where}${who}`.slice(
+  return `${plural(looks, `${her} look`)} decoded piece by piece — every item identified, priced where confirmed, with affordable alternatives.${where}${who}`.slice(
     0,
     300,
   );
@@ -76,15 +77,14 @@ export function occasionHeadline(occasion: OccasionView) {
 
 export function occasionDescription(occasion: OccasionView) {
   const { looks, swapFrom, averageWorn } = occasion.stats;
-  const lower = occasion.name.toLowerCase();
 
   if (looks === 0) {
-    return `${occasion.name} outfit ideas taken from celebrity looks, decoded piece by piece with brands, prices and affordable alternatives. No ${lower} look is decoded yet.`;
+    return `${occasion.name} outfit ideas taken from celebrity looks, decoded piece by piece with brands, prices and affordable alternatives. No ${occasionInline(occasion.name)} look is decoded yet.`;
   }
 
   const from = swapFrom === null ? "" : ` Complete looks rebuild from ${inr(swapFrom)}.`;
   const worn = averageWorn === null ? "" : ` The originals average ${inr(averageWorn)}.`;
-  return `What to wear to ${lower === "airport" ? "the airport" : `a ${lower}`}, taken from ${plural(looks, "celebrity look")} decoded piece by piece — every item identified and priced, with affordable alternatives.${from}${worn}`.slice(
+  return `What to wear to ${wearToPhrase(occasion.name)}, taken from ${plural(looks, "celebrity look")} decoded piece by piece — every item identified and priced, with affordable alternatives.${from}${worn}`.slice(
     0,
     300,
   );

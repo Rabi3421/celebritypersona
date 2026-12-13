@@ -1,4 +1,5 @@
 import { plural } from "@/lib/format";
+import { occasionInline } from "@/lib/occasion-words";
 import type { CelebrityView } from "@/lib/archive";
 
 /**
@@ -49,7 +50,7 @@ export function celebrityBio(celebrity: CelebrityView): string[] {
   const labels = brands.map((brand) => brand.name);
   const shapes = garments.map((garment) => garment.name.toLowerCase());
   const colours = palette.map((colour) => colour.name.toLowerCase());
-  const events = occasions.map((occasion) => occasion.name.toLowerCase());
+  const events = occasions.map((occasion) => occasionInline(occasion.name));
 
   if (looks === 1) {
     const only = [
@@ -73,7 +74,7 @@ export function celebrityBio(celebrity: CelebrityView): string[] {
       ? `${list(repeated.slice(0, 2))} ${repeated.length === 1 ? "appears" : "appear"} in more than one of them.`
       : `Each carries a different label so far.`;
     return [
-      `${plural(looks, "look")} of ${her}'s are decoded here, covering ${list(events.slice(0, 3))}. Across them ${plural(pieces, "piece")} have been identified and priced.`,
+      `${plural(looks, `${her} look`)} are decoded here, covering ${list(events.slice(0, 3))}. Across them ${plural(pieces, "piece")} have been identified and priced.`,
       `${observation} With this few appearances on record these are observations from the looks we have decoded rather than a description of how ${first} dresses generally — the page says what is in the archive, and no more.`,
     ];
   }
@@ -86,7 +87,7 @@ export function celebrityBio(celebrity: CelebrityView): string[] {
     : `No single label repeats across them yet`;
 
   return [
-    `${plural(looks, "look")} of ${her}'s are decoded here — ${list(events.slice(0, 3))} — with ${plural(pieces, "piece")} identified and priced.`,
+    `${plural(looks, `${her} look`)} are decoded here — ${list(events.slice(0, 3))} — with ${plural(pieces, "piece")} identified and priced.`,
     [
       labelLine,
       shapes.length ? `, and ${list(shapes.slice(0, 3))} are the shapes that come up most often` : "",
