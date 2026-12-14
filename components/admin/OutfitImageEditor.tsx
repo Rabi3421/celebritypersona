@@ -56,7 +56,7 @@ export function OutfitImageEditor({
 
   /** "{Celebrity} wearing the {lead piece} by {label}", from the form as it
    *  stands — the same line the backfill wrote. Empty until a celebrity is in. */
-  const suggestedAlt = () => (snapshot?.celebrity ? suggestPhotoAlt(snapshot) : "");
+  const suggestedAlt = (index: number) => (snapshot?.celebrity ? suggestPhotoAlt(snapshot, index) : "");
   /**
    * Paths uploaded during this edit. Nothing saved points at them yet, so
    * taking one back can delete the file straight away. Photos the look was
@@ -150,8 +150,10 @@ export function OutfitImageEditor({
         freshRef.current.add(data.path);
         // Starts with a suggested alt rather than none, so no photo reaches
         // the page undescribed; the editor refines it below.
-        const alt = suggestedAlt();
-        setImages((current) => [...current, { url: data.url, path: data.path, ...(alt ? { alt } : {}) }]);
+        setImages((current) => {
+          const alt = suggestedAlt(current.length);
+          return [...current, { url: data.url, path: data.path, ...(alt ? { alt } : {}) }];
+        });
       } catch (cause) {
         setError(
           `${safeFileName(file.name)}: ${cause instanceof Error ? cause.message : "Upload failed."}`,
@@ -384,9 +386,9 @@ export function OutfitImageEditor({
                 <button
                   type="button"
                   className={styles.linkButton}
-                  disabled={!suggestedAlt()}
+                  disabled={!suggestedAlt(shown)}
                   onClick={() => {
-                    describe(shown, "alt", suggestedAlt());
+                    describe(shown, "alt", suggestedAlt(shown));
                     setAltVersion((version) => version + 1);
                   }}
                 >

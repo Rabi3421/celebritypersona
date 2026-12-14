@@ -23,18 +23,42 @@ export const ALT_LIMIT = 125;
  */
 export function suggestPhotoAlt(
   outfit: Pick<Outfit, "celebrity" | "event" | "items" | "leadPieceId">,
+  /** The photo's place on the look, from 0. Every photo used to get the same
+   *  line, so a six-photo look repeated one alt six times (258 of 323 on
+   *  14 Dec 2026). Each position now gets its own, saying nothing about the
+   *  frame that the suggestion cannot know: no "close-up", no "back view". */
+  index = 0,
 ): string {
   const lead = leadPiece(outfit);
   const label = lead ? (lead.wornBrand ?? lead.swapBrand) : undefined;
   const piece = lead?.name.trim();
+  const who = outfit.celebrity;
+  const event = outfit.event?.trim();
+  const by = label ? ` by ${label}` : "";
 
-  const candidates = [
-    piece && label && `${outfit.celebrity} wearing the ${piece} by ${label}`,
-    piece && `${outfit.celebrity} wearing the ${piece}`,
+  const candidates =
+    index === 0
+      ? [
+          piece && label && `${who} wearing the ${piece} by ${label}`,
+          piece && `${who} wearing the ${piece}`,
+        ]
+      : index === 1
+        ? [
+            piece && event && `${who} in the ${piece}${by}, ${event}`,
+            piece && event && `${who} in the ${piece}, ${event}`,
+            piece && `${who} in the ${piece}${by}, another photo`,
+          ]
+        : [
+            piece && `Another view of ${who} in the ${piece}${by} (photo ${index + 1})`,
+            piece && `Another view of ${who} in the ${piece} (photo ${index + 1})`,
+          ];
+
+  const lines = [
+    ...candidates,
     // A look with no pieces yet still says who and where.
-    `${outfit.celebrity} at ${outfit.event}`,
+    `${who} at ${event}${index ? ` (photo ${index + 1})` : ""}`,
   ].filter((value): value is string => Boolean(value));
 
-  const fits = candidates.find((line) => line.length <= ALT_LIMIT);
-  return fits ?? candidates[candidates.length - 1].slice(0, ALT_LIMIT);
+  const fits = lines.find((line) => line.length <= ALT_LIMIT);
+  return fits ?? lines[lines.length - 1].slice(0, ALT_LIMIT);
 }

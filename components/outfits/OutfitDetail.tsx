@@ -737,6 +737,19 @@ export function OutfitDetail({
                 <p key={paragraph}>{paragraph}</p>
               ))}
             </div>
+            {/* The editor's own sentence, under their name: the part of the
+                page that comes from a person rather than from research. */}
+            {outfit.editorTake?.trim() ? (
+              <aside className={styles.editorTake} aria-label="Editor's take">
+                <p className={styles.editorTakeLabel}>Editor&apos;s take</p>
+                <blockquote>
+                  <p>{outfit.editorTake.trim()}</p>
+                </blockquote>
+                <p className={styles.editorTakeBy}>
+                  <Link href="/authors/rabi">Rabi</Link>, CelebrityPersona
+                </p>
+              </aside>
+            ) : null}
             {/* The look sheet leads, the write-up follows, and the held-back
                 photo sits beside both. */}
             {asidePhoto ? (

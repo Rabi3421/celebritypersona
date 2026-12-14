@@ -396,6 +396,7 @@ export async function updateOutfit(
         ...(input.secondaryKeywords?.length ? {} : { secondaryKeywords: "" }),
         ...(input.faqs?.length ? {} : { faqs: "" }),
         ...(input.leadPieceId ? {} : { leadPieceId: "" }),
+        ...(input.editorTake ? {} : { editorTake: "" }),
       },
     },
   );

@@ -272,6 +272,7 @@ export const outfitSchema = z.object({
   seoDescription: seoText("Search description", 160),
   /** One credit for the whole set of photographs. See lib/photo-credit.ts. */
   photoCredit: seoText("Photo credit", 120),
+  editorTake: seoText("Editor's take", 400),
   images: z
     .array(
       z.object({
@@ -328,8 +329,9 @@ export const outfitSchema = z.object({
 })
   // An empty optional is dropped rather than stored as an empty string, so a
   // cleared field reads the same as one that was never filled in.
-  .transform(({ seoTitle, seoDescription, images, photoCredit, occasions, primaryKeyword, secondaryKeywords, faqs, ...outfit }) => ({
+  .transform(({ seoTitle, seoDescription, images, photoCredit, editorTake, occasions, primaryKeyword, secondaryKeywords, faqs, ...outfit }) => ({
     ...(photoCredit ? { photoCredit } : {}),
+    ...(editorTake ? { editorTake } : {}),
     ...outfit,
     ...(primaryKeyword ? { primaryKeyword } : {}),
     ...(secondaryKeywords.length ? { secondaryKeywords } : {}),
