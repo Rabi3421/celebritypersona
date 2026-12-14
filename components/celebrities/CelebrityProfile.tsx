@@ -103,9 +103,9 @@ export function CelebrityProfile({ celebrity, outfits, similar }: { celebrity: C
                   `datetime` attribute. Same for the re-check date below. */}
               <h1>{celebrity.name} outfits</h1><p className={styles.subtitle}>Style archive · {stats.lastDecoded ? <time dateTime={stats.lastDecoded}>{agoLabel(stats.lastDecoded, hydrated)}</time> : agoLabel(stats.lastDecoded)}</p>
               {bio.map((paragraph) => <p className={styles.bio} key={paragraph}>{paragraph}</p>)}
-              <p className={styles.byline}>Written by <Link href="/authors/rabi"><b>Rabi</b></Link>{checked ? <> · Prices re-checked <b><time dateTime={stats.lastChecked ?? undefined}>{checked}</time></b></> : null} · <Link href={`/report-a-price?piece=${encodeURIComponent(celebrity.name)}`}>Report a correction</Link></p>
+              <p className={styles.byline}>Written by <Link href="/authors/rabi"><b>Rabi</b></Link>{checked ? <> · Prices re-checked <b><time dateTime={stats.lastChecked ?? undefined}>{checked}</time></b></> : null} · <Link href={`/report-a-price?piece=${encodeURIComponent(celebrity.name)}`} rel="nofollow">Report a correction</Link></p>
               <div className={styles.heroStats}>
-                <div><b>{stats.looks}</b><span>Looks decoded</span></div><div><b>{stats.pieces}</b><span>Pieces identified</span></div>
+                <div><b>{stats.looks}</b><span>{stats.looks === 1 ? "Look decoded" : "Looks decoded"}</span></div><div><b>{stats.pieces}</b><span>{stats.pieces === 1 ? "Piece identified" : "Pieces identified"}</span></div>
                 {stats.averageSaving === null ? null : <div><b className={styles.green}>{stats.averageSaving}%</b><span>Avg saving</span></div>}
                 {stats.low === null || stats.high === null || stats.low === stats.high ? null : <div><b>{compactPrice(stats.low)}–{compactPrice(stats.high)}</b><span>Typical range</span></div>}
               </div>
@@ -151,7 +151,7 @@ export function CelebrityProfile({ celebrity, outfits, similar }: { celebrity: C
             <div><button type="button" aria-pressed={!occasion} onClick={() => setOccasion(null)}>All <b>{outfits.length}</b></button>{stats.occasions.map((entry) => <button type="button" aria-pressed={occasion === entry.name} onClick={() => setOccasion(entry.name)} key={entry.name}>{entry.name} <b>{entry.count}</b></button>)}</div>
             <select value={sort} onChange={(event) => setSort(event.target.value as SortMode)} aria-label="Sort looks"><option value="new">Newest</option><option value="saving">Biggest saving</option><option value="cheap">Cheapest swap</option><option value="lux">Priciest worn</option></select>
           </div>
-          {results.length ? <div className={styles.outfitGrid}>{results.map((outfit) => <ProfileOutfitCard outfit={outfit} saved={saved.has(outfitSlug(outfit))} onSave={() => saved.toggle(outfitSlug(outfit))} key={outfit.id} />)}</div> : <div className={styles.empty}><h3>{occasion ? `No ${occasion.toLowerCase()} looks in this archive yet` : "Nothing decoded here yet"}</h3><p>Looks published in the panel appear here the moment they are saved.</p>{occasion && <button type="button" onClick={() => setOccasion(null)}>Show all</button>}</div>}
+          {results.length ? <div className={styles.outfitGrid}>{results.map((outfit) => <ProfileOutfitCard outfit={outfit} saved={saved.has(outfitSlug(outfit))} onSave={() => saved.toggle(outfitSlug(outfit))} key={outfit.id} />)}</div> : <div className={styles.empty}><h3>{occasion ? `No ${occasion.toLowerCase()} looks in this archive yet` : "Nothing decoded here yet"}</h3><p>New looks appear here as soon as they are decoded.</p>{occasion && <button type="button" onClick={() => setOccasion(null)}>Show all</button>}</div>}
         </div>
       </section>
 

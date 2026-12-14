@@ -506,7 +506,10 @@ export function OutfitDetail({
                     </span>
                     <StockFacts link={pieceLink(item, sideOf(pane))} />
 
-                    {item.note ? <em className={styles.lineNote}>{item.note}</em> : null}
+                    {/* The note describes the piece as worn (its fabric, fit,
+                        sizing on the label's site). Under the swap it would
+                        describe a different garment, so it stays on "As worn". */}
+                    {pane === "worn" && item.note ? <em className={styles.lineNote}>{item.note}</em> : null}
                     {/* Swaps at other budgets, on the swap list only, so each
                         appears once in the HTML. Cheapest first. */}
                     {pane === "swap" && budgetSwapsOf(item).length ? (
@@ -652,6 +655,7 @@ export function OutfitDetail({
                   <Link
                     className={styles.pendingAction}
                     href={`/report-a-price?outfit=${encodeURIComponent(slug)}&issue=${encodeURIComponent("Swap suggestion")}`}
+                    rel="nofollow"
                   >
                     Know a good match? Tell us
                   </Link>
@@ -811,7 +815,7 @@ export function OutfitDetail({
               <> · Prices last checked <time dateTime={checkedAt}>{shortDate.format(checked)}</time></>
             ) : null}
           </span></div>
-          <Link href={`/report-a-price?outfit=${encodeURIComponent(slug)}&issue=${encodeURIComponent("Price is wrong")}`}>
+          <Link href={`/report-a-price?outfit=${encodeURIComponent(slug)}&issue=${encodeURIComponent("Price is wrong")}`} rel="nofollow">
             Report a wrong price
           </Link>
           <button type="button" onClick={shareLook}>{shareCopied ? "Link copied" : "Share this look"}</button>

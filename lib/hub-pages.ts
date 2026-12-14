@@ -58,7 +58,9 @@ const TITLE_MAX = 60;
  */
 export function occasionHeadline(occasion: OccasionView) {
   const name = occasion.name;
-  const lower = name.toLowerCase();
+  // Titles are title case everywhere else on the site; "Celebrity red carpet
+  // Looks" mixed the two.
+  const titled = name.replace(/\b[a-z]/g, (c) => c.toUpperCase());
   // Occasions that are places or events rather than ceremonies read wrong as
   // "Sangeet Outfit Ideas" would read right.
   const asPlace = ["Airport", "Red carpet", "Promo tour", "Casual"].includes(name);
@@ -66,7 +68,7 @@ export function occasionHeadline(occasion: OccasionView) {
   // occasion name ("Photoshoot / Editorial") falls back to a shorter form
   // rather than being cut off mid-phrase.
   const options = asPlace
-    ? [`Celebrity ${lower} Looks — Outfits, Brands & Prices`, `Celebrity ${lower} Looks & Prices`]
+    ? [`Celebrity ${titled} Looks — Outfits, Brands & Prices`, `Celebrity ${titled} Looks & Prices`]
     : [
         `${name} Outfit Ideas — Celebrity Looks, Prices & Swaps`,
         `${name} Outfit Ideas: Celebrity Looks & Prices`,
