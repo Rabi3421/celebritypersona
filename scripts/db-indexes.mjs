@@ -29,6 +29,12 @@ export const INDEXES = [
     name: "at",
     why: "click reports and the revenue screen read a date range (getRecentLinkClicks, the daily report)",
   },
+  {
+    collection: "linkClicks",
+    key: { pieceId: 1, at: -1 },
+    name: "pieceId_at",
+    why: "/go/[pieceId]: recordLinkClick looks for the same link clicked in the last 30 seconds before counting another",
+  },
 ];
 
 const sameKey = (a, b) => JSON.stringify(a) === JSON.stringify(b);

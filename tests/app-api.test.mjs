@@ -48,8 +48,12 @@ async function search(query = "") {
 
 const found = (body) => body.looks.length + body.celebrities.length + body.occasions.length;
 
-async function shop(path) {
-  return goRoute.GET(new Request(`${BASE}${path}`, { headers: { "user-agent": "Mozilla/5.0 (iPhone) Mobile" } }), {
+// What the phone's browser sends when the app opens a shop link (Linking.openURL):
+// a navigation the person started, from outside any page.
+const APP_OPEN = { "user-agent": "Mozilla/5.0 (iPhone) Mobile", "sec-fetch-site": "none", "sec-fetch-user": "?1" };
+
+async function shop(path, headers = APP_OPEN) {
+  return goRoute.GET(new Request(`${BASE}${path}`, { headers }), {
     params: Promise.resolve({ pieceId: decodeURIComponent(path.split("?")[0].slice("/go/".length)) }),
   });
 }
@@ -275,6 +279,15 @@ test("shop: every buyPath redirects through /go to its shop and counts an app cl
     ["p-aditi-coord", "swap", null],
     ["p-aditi-coord", "swap", 2500],
   ]);
+});
+
+test("shop: a request no browser made still reaches the shop, but is not counted", async () => {
+  const { body } = await detail(ADITI);
+  const before = clicks.length;
+  const res = await shop(body.outfit.pieces[0].swap.buyPath, { "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0" });
+  assert.equal(res.status, 302);
+  assert.equal(res.headers.get("location"), "https://myntra.example/libas");
+  assert.equal(clicks.length, before, "a script fetching /go directly is not a shopper");
 });
 
 /* ---------------------------------------------------------------- search */

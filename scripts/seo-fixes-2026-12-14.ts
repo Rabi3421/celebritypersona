@@ -8,7 +8,7 @@
  * there, the script stops before writing anything.
  */
 
-import { MongoClient } from "mongodb";
+import { MongoClient, type ObjectId } from "mongodb";
 import { assertWritable } from "@/lib/prod-guard";
 import { revalidateSite } from "./revalidate";
 import { backupDocuments } from "./backup";
@@ -109,7 +109,7 @@ async function main() {
   await backupDocuments("seo-fixes-2026-12-14", [...planned.map((p) => ({ collection: p.edit.collection, doc: p.before })), ...existingRedirects.map((doc) => ({ collection: "redirects", doc }))]);
 
   for (const { edit, before, after } of planned) {
-    const result = await db.collection(edit.collection).replaceOne({ _id: before._id }, after);
+    const result = await db.collection(edit.collection).replaceOne({ _id: before._id as ObjectId }, after);
     console.log(`${edit.label}: modified ${result.modifiedCount}`);
   }
   // Same steps as rememberSlugMove in lib/db/mutations.ts.
