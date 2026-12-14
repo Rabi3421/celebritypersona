@@ -302,6 +302,18 @@ export function OutfitForm({
                 errors={errors}
               />
 
+              {/* The one part of a look research cannot write. Kept apart from
+                  "About this look" so a research run never fills or replaces it. */}
+              <TextAreaField
+                name="editorTake"
+                label="Editor's take"
+                rows={3}
+                hint="One or two sentences in your own words, shown under your name: how it wears, what occasion it really suits, what to skip when copying it. Leave empty rather than repeat the notes."
+                defaultValue={draft?.editorTake ?? outfit?.editorTake}
+                placeholder="The drape is the hard part to copy: skip anything in stiff crepe, it will sit like a tube. Right for a cocktail or reception, too much for a day function."
+                errors={errors}
+              />
+
               <h3 className={styles.subhead}>Search appearance</h3>
 
               <SeoTextField

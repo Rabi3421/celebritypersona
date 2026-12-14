@@ -95,12 +95,12 @@ export function goPath(pieceId: string, side: "original" | "swap", slug: string,
 }
 
 function photosOf(outfit: Outfit): AppPhoto[] {
-  return outfitPhotos(outfit).map((photo) => {
+  return outfitPhotos(outfit).map((photo, index) => {
     const credit = effectiveCredit(outfit, photo);
     return {
       url: photo.url,
       // The detail page's own rule (components/site/Thumb.tsx outfitAlt).
-      alt: photo.alt?.trim() || suggestPhotoAlt(outfit),
+      alt: photo.alt?.trim() || suggestPhotoAlt(outfit, index),
       // An unspecific credit is printed by the site as "source not yet credited".
       credit: credit && isSpecificCredit(credit) ? credit : null,
     };

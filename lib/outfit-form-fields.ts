@@ -19,6 +19,7 @@ export type OutfitDraft = {
   seoTitle: string;
   seoDescription: string;
   photoCredit: string;
+  editorTake: string;
   images: { url: string; path: string; alt?: string; credit?: string }[];
   notes: string;
   items: Record<string, string>[];
@@ -99,6 +100,7 @@ export function readOutfitDraft(form: FormData): OutfitDraft {
     seoTitle: text(form, "seoTitle"),
     seoDescription: text(form, "seoDescription"),
     photoCredit: text(form, "photoCredit"),
+    editorTake: text(form, "editorTake"),
     images: rows(form, "images", IMAGE_FIELDS) as OutfitDraft["images"],
     notes: text(form, "notes"),
     items: rows(form, "items", ITEM_FIELDS).filter(hasTypedValue),

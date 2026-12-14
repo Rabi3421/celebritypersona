@@ -78,7 +78,7 @@ export function outfitAlt(outfit: Outfit, index = 0) {
 
   // The same line the backfill stores, so a photo reads the same before
   // and after an editor has looked at it. See lib/photo-alt.ts.
-  return suggestPhotoAlt(outfit);
+  return suggestPhotoAlt(outfit, index);
 }
 
 /** A look's lead photo, or an honest blank. `alt=""` on decorative uses.

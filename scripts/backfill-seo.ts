@@ -102,8 +102,8 @@ function plan(outfit: Outfit): Plan {
   // Alt text, on whichever photo field the document carries.
   const photos = outfitPhotos(outfit);
   const withLead = { ...outfit, leadPieceId: leadId };
-  const alts = photos.map((photo) =>
-    photo.alt?.trim() ? photo.alt : suggestPhotoAlt(withLead),
+  const alts = photos.map((photo, index) =>
+    photo.alt?.trim() ? photo.alt : suggestPhotoAlt(withLead, index),
   );
   const filled = photos.filter((photo) => !photo.alt?.trim()).length;
   if (filled) {

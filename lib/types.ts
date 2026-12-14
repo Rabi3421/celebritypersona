@@ -402,6 +402,12 @@ export type Outfit = {
   images?: OutfitImage[];
   /** The editor's own writing about the look, one paragraph per entry. */
   notes?: string[];
+  /**
+   * One or two sentences from the editor that research cannot supply: how the
+   * piece wears, what it suits, what to avoid. Shown under the editor's name.
+   * Never written by the research tool; a person types it or it is absent.
+   */
+  editorTake?: string;
   /** When the prices on this look were last put in front of a person, set on
    *  every save. The page used to claim "2 days ago" no matter what. */
   pricesCheckedAt?: string;
