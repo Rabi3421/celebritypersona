@@ -6,6 +6,7 @@ import { isStaffRequest } from "@/lib/staff";
 import { outfitSlug } from "@/lib/slugs";
 import { budgetSwapsOf, budgetTier, isBuyable, isMonetised, linkTarget, pieceLink, type PieceSide } from "@/lib/types";
 import { clickDevice } from "@/lib/click-device";
+import { isPersonClick } from "@/lib/click-filter";
 
 /**
  * Every outbound click on a retailer link.
@@ -90,8 +91,13 @@ export async function GET(request: Request, { params }: Params) {
   }
 
   const agent = request.headers.get("user-agent") ?? "";
-  // A team browser (lib/staff.ts) still goes to the shop, but is not counted.
-  if (!BOT.test(agent) && !isStaffRequest(request.headers.get("cookie"))) {
+  // A team browser (lib/staff.ts) still goes to the shop, but is not counted;
+  // nor is a request no person made from a page or the app (lib/click-filter.ts).
+  const counted =
+    !BOT.test(agent) &&
+    !isStaffRequest(request.headers.get("cookie")) &&
+    isPersonClick(request.headers, url.searchParams.get("from"), url.host);
+  if (counted) {
     const device = clickDevice(agent);
     await recordLinkClick({
       at: new Date().toISOString(),

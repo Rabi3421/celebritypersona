@@ -29,6 +29,7 @@ import { budgetBucket, budgetSlug } from "@/lib/budget";
 import { blankBrand, blankCelebrity, blankOccasion, missingRecords } from "@/lib/archive-records";
 import type { InstagramReel } from "@/lib/instagram";
 import { celebritySlug, nameSlug, occasionSlug, outfitSlug } from "@/lib/slugs";
+import { REPEAT_CLICK_MS } from "@/lib/click-filter";
 import type {
   BudgetPage,
   HubSeo,
@@ -635,7 +636,24 @@ export async function deletePriceReport(id: string) {
 export async function recordLinkClick(click: Omit<LinkClick, "id">) {
   try {
     const db = await getDb();
-    await db.collection<LinkClick>("linkClicks").insertOne({ ...click, id: randomUUID() });
+    const collection = db.collection<LinkClick>("linkClicks");
+    // A double-click, or a reader coming back from the shop tab and pressing
+    // the same button again, is one click. Nothing identifies the reader, so
+    // "the same" is the same link from the same kind of device.
+    const since = new Date(Date.parse(click.at) - REPEAT_CLICK_MS).toISOString();
+    const repeat = await collection.findOne(
+      {
+        at: { $gte: since },
+        pieceId: click.pieceId,
+        side: click.side,
+        budget: click.budget ?? { $exists: false },
+        device: click.device ?? { $exists: false },
+        env: click.env ?? { $exists: false },
+      },
+      { projection: { _id: 1 } },
+    );
+    if (repeat) return;
+    await collection.insertOne({ ...click, id: randomUUID() });
   } catch (error) {
     console.error("Link click was not recorded", error instanceof Error ? error.name : "Unknown");
   }
