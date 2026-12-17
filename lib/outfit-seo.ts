@@ -319,8 +319,10 @@ export function suggestKeywordSlug(
 /* ----------------------------------------------------------------- dates */
 
 /** A YYYY-MM-DD day as the start of that day in India, which is where the
- *  archive is written: Google asks for a time zone on article dates. */
-const istDay = (day: string) => `${day}T00:00:00+05:30`;
+ *  archive is written: Google asks for a time zone on article dates, and
+ *  flags a bare day as "Invalid datetime value" on ProfilePage too. A value
+ *  that already carries a time is passed through. */
+export const istDay = (day: string) => (/^\d{4}-\d{2}-\d{2}$/.test(day) ? `${day}T00:00:00+05:30` : day);
 
 /**
  * When the article was published and last changed.

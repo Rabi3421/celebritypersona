@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { istDay } from "@/lib/outfit-seo";
 import { celebrityDescription, celebrityHeadline } from "@/lib/hub-pages";
 import { hubDescription, hubTitle } from "@/lib/hub-seo";
 import { hubIndexable, wordCount } from "@/lib/indexing";
@@ -112,7 +113,7 @@ export default async function CelebrityProfilePage({ params }: Props) {
       url: canonical,
       isPartOf: { "@id": `${site.url}#website` },
       inLanguage: "en-IN",
-      ...(celebrity.stats.lastChecked ? { dateModified: celebrity.stats.lastChecked } : {}),
+      ...(celebrity.stats.lastChecked ? { dateModified: istDay(celebrity.stats.lastChecked) } : {}),
       mainEntity: {
         "@type": "Person",
         "@id": `${canonical}#person`,
