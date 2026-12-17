@@ -105,6 +105,17 @@ const nextConfig: NextConfig = {
       // What skipTrailingSlashRedirect switched off: /a/b/ → /a/b, except under
       // /ingest. At least one character before the slash, so "/" is untouched.
       { source: "/:path((?!ingest(?:/|$)).+)/", destination: "/:path", permanent: true },
+      // URL shapes from the site's first version, still in Google's index and
+      // reported in Search Console as 404s. Each goes to the page that now
+      // covers the same person or look; a slug that no longer exists lands on
+      // that page's own 404, which is the honest answer for removed content.
+      { source: "/celebrity/:slug", destination: "/celebrities/:slug", permanent: true },
+      { source: "/celebrity-profiles/:slug", destination: "/celebrities/:slug", permanent: true },
+      { source: "/celebrity-profiles/:slug/net-worth", destination: "/celebrities/:slug", permanent: true },
+      { source: "/celebrity-profiles", destination: "/celebrities", permanent: true },
+      { source: "/bollywood-celebrities", destination: "/celebrities", permanent: true },
+      { source: "/outfit/:slug", destination: "/outfits/:slug", permanent: true },
+      { source: "/sitemap", destination: "/sitemap.xml", permanent: true },
       ...(await storedRedirects()),
     ];
   },

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { istDay } from "@/lib/outfit-seo";
 import { occasionDescription, occasionHeadline } from "@/lib/hub-pages";
 import { hubDescription, hubTitle } from "@/lib/hub-seo";
 import { hubIndexable, wordCount } from "@/lib/indexing";
@@ -92,7 +93,7 @@ export default async function OccasionPage({ params }: Props) {
       description: occasion.description,
       isPartOf: { "@id": `${site.url}#website` },
       inLanguage: "en-IN",
-      ...(occasion.stats.lastChecked ? { dateModified: occasion.stats.lastChecked } : {}),
+      ...(occasion.stats.lastChecked ? { dateModified: istDay(occasion.stats.lastChecked) } : {}),
       ...(archive.length
         ? {
             mainEntity: {
